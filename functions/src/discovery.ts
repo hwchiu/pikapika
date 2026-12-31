@@ -173,6 +173,10 @@ export async function ingest(source: string, entries: Entry[]) {
     const auto =
       source === "pokemonJP" &&
       !!e.sku &&
+      /^(45|49)\d{11}$/.test(e.sku) &&
+      [...e.sku].reduce((s, c, i) => s + Number(c) * (i % 2 ? 3 : 1), 0) %
+        10 ===
+        0 &&
       e.sku === e.barcode &&
       /^https:\/\/www.pokemon.co.jp\/goods\//.test(e.url) &&
       /ピカチュウ/.test(name) &&

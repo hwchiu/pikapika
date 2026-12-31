@@ -16,7 +16,12 @@ initializeApp(
 );
 export const db = getFirestore(),
   auth = getAuth(),
-  bucket = () => getStorage().bucket();
+  bucket = () =>
+    getStorage().bucket(
+      process.env.FIREBASE_STORAGE_EMULATOR_HOST
+        ? "demo-pikapika.firebasestorage.app"
+        : undefined,
+    );
 export function check(ok: unknown, msg = "Invalid input"): asserts ok {
   if (!ok) throw new HttpsError("invalid-argument", msg);
 }

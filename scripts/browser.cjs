@@ -10,6 +10,10 @@ async function smoke() {
       viewport: { width: 390, height: 844 },
     });
     page.setDefaultTimeout(12000);
+    page.on("response", (r) => {
+      if (r.status() >= 400)
+        console.log("HTTP", r.status(), r.url().split("?")[0]);
+    });
     page.on("pageerror", (e) => console.error(e.message));
     page.on("console", (m) => {
       if (m.type() === "error") console.log(m.text().slice(0, 160));

@@ -73,6 +73,8 @@ export const manage = onCall(
           published: true,
           productId: key,
         });
+      } else if (d.op === "restore") {
+        t.update(p, { published: true });
       } else if (d.op === "edit") {
         check(
           typeof d.name === "string" &&
@@ -80,7 +82,16 @@ export const manage = onCall(
             d.name.length < 200 &&
             typeof d.published === "boolean",
         );
-        t.update(p, { name: d.name, published: d.published });
+        if (d.image)
+          check(
+            typeof d.image === "string" &&
+              /^catalog\/admin\/[a-f0-9-]{36}$/.test(d.image),
+          );
+        t.update(p, {
+          name: d.name,
+          published: d.published,
+          ...(d.image ? { image: d.image } : {}),
+        });
       } else {
         const c = await t.get(ref);
         check(
@@ -115,7 +126,9 @@ export const manage = onCall(
         at: Date.now(),
       });
     });
-    return ["release", "edit", "approve"].includes(d.op) ? publish() : true;
+    return ["release", "edit", "approve", "restore"].includes(d.op)
+      ? publish()
+      : true;
   },
 );
 export const weeklyDiscovery = onSchedule(

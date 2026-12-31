@@ -90,3 +90,9 @@ export async function upload(file: File) {
 export async function viewPhoto(path: string) {
   return URL.createObjectURL(await getBlob(ref(storage, path)));
 }
+
+export async function uploadCover(file: File) {
+  const path = "catalog/admin/" + crypto.randomUUID();
+  await uploadBytes(ref(storage, path), file);
+  return path;
+}

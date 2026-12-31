@@ -1,3 +1,4 @@
+import { uploadCover } from "./firebase";
 import React, { useState as state, useEffect, useRef, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { create } from "zustand";
@@ -171,6 +172,15 @@ function Admin({ run }: { run: (f: () => Promise<any>) => void }) {
   return (
     <>
       <h2>圖鑑管理</h2>
+      <button
+        className="txt"
+        onClick={() => {
+          const id = prompt("重新上架商品 ID");
+          if (id) exec("restore", { id });
+        }}
+      >
+        恢復已下架商品
+      </button>
       <button className="cta" onClick={() => exec("scan")}>
         探索新品
       </button>{" "}
@@ -897,9 +907,13 @@ function App() {
                     onSubmit={(e) => {
                       e.preventDefault();
                       const f = new FormData(e.currentTarget);
-                      run(() =>
+                      const cover = f.get("cover") as File;
+                      run(async () =>
                         manage({
                           op: "edit",
+                          ...(cover?.size
+                            ? { image: await uploadCover(cover) }
+                            : {}),
                           id: current.id,
                           name: f.get("name"),
                           published: f.has("visible"),
@@ -908,6 +922,14 @@ function App() {
                     }}
                   >
                     <input name="name" defaultValue={current.name} />
+                    <label>
+                      更新公開商品圖（限可公開使用的圖片）
+                      <input
+                        name="cover"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                      />
+                    </label>
                     <label>
                       <input
                         style={{ width: "auto" }}

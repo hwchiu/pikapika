@@ -73,12 +73,10 @@ async function main() {
       ]);
     }
   }
-  await bucket()
-    .file("catalog/references.json")
-    .save(JSON.stringify(refs), {
-      contentType: "application/json",
-      resumable: false,
-    });
+  await bucket().file("catalog/references.json").save(JSON.stringify(refs), {
+    contentType: "application/json",
+    resumable: false,
+  });
   for (const r of refs)
     operations.push([
       "productSources/" + id(r[3]),

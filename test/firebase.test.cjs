@@ -106,3 +106,33 @@ test("candidate replay and empty source", async () => {
   assert.equal((await ingest(src, r)).queued, 1);
   assert.equal((await ingest(src, r)).queued, 0);
 });
+test("only the official catalog qualifies for automatic publication", async () => {
+  const record = {
+    key: "verified-example",
+    name: "テスト用 ピカチュウ ぬいぐるみ 4900000000009",
+    url: "https://www.pokemon.co.jp/goods/example",
+    sku: "4900000000009",
+    barcode: "4900000000009",
+  };
+  assert.equal((await ingest("pokemonJP", [record])).added, 1);
+  assert.equal(
+    (await ingest("pokemonJP", [{ ...record, key: "other-row" }])).added,
+    0,
+  );
+  const { discover } = require("../functions/lib/discovery");
+  const lock = db.doc("internal/discovery");
+  await lock.set({ expires: Date.now() + 60000, token: "other" });
+  assert.equal((await discover("overlap")).skipped, true);
+  await lock.delete();
+});
+
+test("unverified or invalid identifier stays in review", async () => {
+  const r = {
+    key: "invalid-case",
+    url: "https://www.pokemon.co.jp/goods/example",
+    name: "ピカチュウ マスコット test-invalid",
+    sku: "4900000000000",
+    barcode: "4900000000000",
+  };
+  assert.equal((await ingest("pokemonJP", [r])).queued, 1);
+});
