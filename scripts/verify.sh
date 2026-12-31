@@ -1,0 +1,9 @@
+set -eu
+source scripts/env.sh
+node test/server.cjs &
+pid=$!
+trap 'kill "$pid" || true' EXIT
+if [ -n "${SEED_DIR:-}" ];then node functions/lib/seed.js "$SEED_DIR";fi
+node --test test/*.test.cjs
+if [ "${BROWSER_TEST:-}" = 1 ]; then node scripts/browser.cjs;fi
+if [ "${LIVE_TEST:-}" = 1 ]; then node scripts/scan.cjs; fi

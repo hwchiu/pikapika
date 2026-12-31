@@ -1,0 +1,20 @@
+name: Firebase checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: npm ci && npm ci --prefix functions && npm ci --prefix frontend
+      - run: VITE_EMULATORS=1 npm run build
+      - run: npm test

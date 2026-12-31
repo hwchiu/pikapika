@@ -1,0 +1,10 @@
+rules_version = '2';
+service firebase.storage {
+ match /b/{bucket}/o {
+  match /catalog/{path=**} { allow read: if true; }
+  match /users/{uid}/photos/{id} {
+   allow read, delete: if request.auth != null && request.auth.uid == uid;
+   allow create, update: if request.auth != null && request.auth.uid == uid && request.resource.size < 5242880 && request.resource.contentType.matches('image/(jpeg|png|webp)');
+  }
+ }
+}

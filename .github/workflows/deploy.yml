@@ -1,0 +1,39 @@
+name: Firebase production
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+concurrency: pikapika-production
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && vars.FIREBASE_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: npm ci && npm ci --prefix functions && npm ci --prefix frontend
+      - run: |
+          node -e "const c=JSON.parse(process.env.VITE_FIREBASE_CONFIG); if(!c.apiKey||!c.storageBucket||!c.projectId||c.projectId!==process.env.PROJECT) process.exit(1)"
+          npm run build
+          npm test
+        env:
+          VITE_FIREBASE_CONFIG: ${{ secrets.FIREBASE_CONFIG }}
+          PROJECT: ${{ vars.FIREBASE_PROJECT_ID }}
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_ACCOUNT }}
+      - run: npx firebase deploy --only hosting,functions,firestore,storage --non-interactive --project "$PROJECT"
+        env:
+          PROJECT: ${{ vars.FIREBASE_PROJECT_ID }}
