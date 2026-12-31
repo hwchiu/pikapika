@@ -23,6 +23,7 @@ import {
   upload,
   viewPhoto,
   fileJSON,
+  spark,
 } from "./firebase";
 import "./style.css";
 import face from "./face.svg";
@@ -733,7 +734,7 @@ function App() {
                   if (file) run(() => restore(file));
                 }}
               />
-              {admin && (
+              {admin && !spark && (
                 <button className="txt" onClick={() => M("admin")}>
                   管理後台
                 </button>
@@ -837,7 +838,7 @@ function App() {
                           onSubmit={(e) => {
                             e.preventDefault();
                             const form = new FormData(e.currentTarget);
-                            const file = form.get("image") as File;
+                            const file = form.get("image") as File | null;
                             form.delete("image");
                             run(async () =>
                               account({
@@ -845,7 +846,7 @@ function App() {
                                 productId: current.id,
                                 itemId: v.id,
                                 ...Object.fromEntries(form),
-                                ...(file.size
+                                ...(file?.size
                                   ? { photo: await upload(file) }
                                   : {}),
                               }),
@@ -870,12 +871,16 @@ function App() {
                               maxLength={500}
                             />
                           ))}
-                          <input
-                            type="file"
-                            name="image"
-                            accept="image/jpeg,image/png,image/webp"
-                          />
-                          {v.photo && <Photo path={v.photo} />}
+                          {spark ? (
+                            <small>純免費版暫不支援上傳實物照片</small>
+                          ) : (
+                            <input
+                              type="file"
+                              name="image"
+                              accept="image/jpeg,image/png,image/webp"
+                            />
+                          )}
+                          {!spark && v.photo && <Photo path={v.photo} />}
                           <button className="pill">儲存</button>
                           <button
                             type="button"
@@ -900,7 +905,7 @@ function App() {
                   </button>
                 </>
               )}
-              {admin && (
+              {admin && !spark && (
                 <details>
                   <summary>管理商品及發售</summary>
                   <form

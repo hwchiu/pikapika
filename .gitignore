@@ -1,6 +1,7 @@
 node_modules/
 legacy
 private/
+frontend/public/catalog/
 .env*
 lib/
 dist/

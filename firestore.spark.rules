@@ -1,0 +1,62 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function validOptStr(data, field) {
+      return !(field in data) || (data[field] is string && data[field].size() <= 500);
+    }
+
+    match /users/{uid} {
+      allow read, delete: if owner(uid);
+      allow create, update: if owner(uid)
+        && request.resource.data.keys().hasOnly(['lastLogin', 'updatedAt']);
+
+      match /collections/{pid} {
+        allow read, delete: if owner(uid);
+        allow create, update: if owner(uid)
+          && request.resource.data.keys().hasOnly(['productId', 'status', 'quantity', 'like', 'updatedAt'])
+          && request.resource.data.productId == pid
+          && request.resource.data.status in [0, 1, 2]
+          && request.resource.data.quantity is int
+          && request.resource.data.quantity >= 0
+          && request.resource.data.like is bool;
+      }
+
+      match /items/{itemId} {
+        allow read, delete: if owner(uid);
+        allow create, update: if owner(uid)
+          && request.resource.data.keys().hasOnly([
+            'productId', 'updatedAt', 'location', 'notes', 'condition',
+            'acquired', 'price', 'currency', 'tagCondition', 'variantId', 'photo'
+          ])
+          && request.resource.data.productId is string
+          && validOptStr(request.resource.data, 'location')
+          && validOptStr(request.resource.data, 'notes')
+          && validOptStr(request.resource.data, 'condition')
+          && validOptStr(request.resource.data, 'acquired')
+          && validOptStr(request.resource.data, 'price')
+          && validOptStr(request.resource.data, 'currency')
+          && validOptStr(request.resource.data, 'tagCondition')
+          && validOptStr(request.resource.data, 'variantId')
+          && validOptStr(request.resource.data, 'photo');
+      }
+
+      match /wishlist/{pid} {
+        allow read, delete: if owner(uid);
+        allow create, update: if owner(uid)
+          && request.resource.data.keys().hasOnly(['productId'])
+          && request.resource.data.productId == pid;
+      }
+
+      match /imports/{importId} {
+        allow read, delete: if owner(uid);
+        allow create: if owner(uid)
+          && request.resource.data.keys().hasOnly(['at', 'count'])
+          && request.resource.data.count is int
+          && request.resource.data.count >= 0;
+      }
+    }
+  }
+}
