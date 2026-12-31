@@ -1,0 +1,13 @@
+node_modules/
+legacy
+private/
+.env*
+lib/
+dist/
+.firebase/
+.firebaserc
+*.log
+*.zip
+*.pem
+*serviceAccount*.json
+gha-creds-*.json
