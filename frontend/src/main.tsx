@@ -19,6 +19,8 @@ import { Brand, TabIcon } from "./brand";
 import { Login, Profile } from "./member";
 import { Modal, Detail, date, pic } from "./panels";
 import "./panels.css";
+import { Discover, matches, fold, type Filters } from "./Filters";
+import "./catalog.css";
 export type Product = {
   id: string;
   name: string;
@@ -45,14 +47,6 @@ const useData = create<{
   records: Record<string, Row>;
   items: Row[];
 }>(() => ({ products: [], releases: [], records: {}, items: [] }));
-const fold = (s: string) =>
-  s
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replaceAll("臺", "台")
-    .replaceAll("皮卡丘", "pikachu")
-    .replaceAll("ピカチュウ", "pikachu");
 const pages = ["圖鑑", "發售情報", "願望清單", "我的收藏", "好友圈"];
 function Admin({ run }: { run: (f: () => Promise<any>) => void }) {
   const [rows, R] = state<Row[]>([]),
@@ -161,7 +155,7 @@ function App() {
     [page, G] = state(/^#(friends|invite=)/.test(location.hash) ? 4 : 0),
     [tab, T] = state(0),
     [query, Q] = state(""),
-    [filters, F] = state<string[]>([]),
+    [filters, F] = state<Filters>({}),
     [offset, O] = state(0),
     [modal, M] = state(""),
     [busy, B] = state(false),
@@ -288,18 +282,9 @@ function App() {
       })),
     [products],
   );
-  const all = useMemo(
-    () =>
-      ["tags", "year", "country", "brand", "size"].map((k) =>
-        Array.from(
-          new Set(products.flatMap((p: Row) => p[k] || []).map(String)),
-        ).sort((a, b) => b.localeCompare(a)),
-      ),
-    [products],
-  );
   const reset = () => {
     Q("");
-    F([]);
+    F({});
     O(0);
   };
   const go = (p: number) => {
@@ -311,11 +296,10 @@ function App() {
     reset();
     window.scrollTo(0, 0);
   };
-  const words = fold(query.trim()).split(/\s+/),
-    options = other ? [Array.from(new Set(refs.map((r) => r[0])))] : all;
+  const words = fold(query.trim()).split(/\s+/);
   const sales = new Map(releases.map((r) => [r.productId, r])),
     today = new Date().toISOString().slice(0, 10);
-  const rows = index
+  const base = index
     .filter(({ p, s }) => {
       const r = records[p.id],
         sale = sales.get(p.id);
@@ -332,23 +316,17 @@ function App() {
         return false;
       if ((page === 2 && !r?.like) || (page === 3 && r?.status !== 1))
         return false;
-      return (
-        words.every((w) => s.includes(w)) &&
-        filters.every(
-          (v, i) =>
-            !v ||
-            (i === 0
-              ? p.tags.includes(v)
-              : String([null, p.year, p.country, p.brand, p.size][i]) === v),
-        )
-      );
+      return words.every((w) => s.includes(w));
     })
     .map((x) => x.p);
-  const supplemental = refs.filter(
-    (r) =>
-      (!filters[0] || r[0] === filters[0]) &&
-      words.every((w) => fold(r[0] + r[1]).includes(w)),
+  const rows = base.filter((p) => matches(p, filters));
+  const references = refs.filter((r) =>
+    words.every((w) => fold(r[0] + " " + r[1]).includes(w)),
   );
+  const supplemental = references.filter(
+    (r) => !filters.source || r[0] === filters.source,
+  );
+  const locked = !user && (page > 1 || (!page && tab > 0 && tab < 4));
   const len = other ? supplemental.length : rows.length,
     limit = 36,
     last = Math.max(0, Math.ceil(len / limit) - 1),
@@ -365,7 +343,16 @@ function App() {
         aria-pressed={!!records[p.id]?.like}
         onClick={() => act(p.id, "wish", { like: !records[p.id]?.like })}
       >
-        {records[p.id]?.like ? "♥" : "♡"}
+        <svg
+          width="23"
+          height="23"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth="1.9"
+          fill={records[p.id]?.like ? "currentColor" : "none"}
+        >
+          <path d="M12 21S2 14 2 8.5C2 3 9 1 12 6c3-5 10-3 10 2.5C22 14 12 21 12 21Z" />
+        </svg>
       </button>
       <button
         aria-label="收藏"
@@ -375,7 +362,18 @@ function App() {
           owned(p.id) ? M(p.id) : act(p.id, "status", { status: 1 })
         }
       >
-        {owned(p.id) ? "✓" : "＋"}
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={owned(p.id) ? 3.5 : 2.4}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d={owned(p.id) ? "M4 12l5 5L20 6" : "M5 12h14M12 5v14"} />
+        </svg>
       </button>
     </>
   );
@@ -461,9 +459,21 @@ function App() {
                       " 款")}
               </div>
               <label className="search">
-                ⌕
+                <svg
+                  width="21"
+                  height="21"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <circle cx="10" cy="10" r="7" />
+                  <path d="m15 15 6 6" />
+                </svg>
                 <input
                   type="search"
+                  aria-label="搜尋圖鑑"
                   placeholder="搜尋名稱、地區、造型或條碼"
                   value={query}
                   onChange={(e) => {
@@ -494,41 +504,28 @@ function App() {
                   </button>
                 ))}
               </div>
-              <span className="count">{len} 筆結果</span>
             </div>
-            <div className="pick">
-              {options.map((list, i) => (
-                <select
-                  key={i}
-                  aria-label={["主題", "年份", "地區", "品牌", "類型"][i]}
-                  value={filters[i] || ""}
-                  onChange={(e) => {
-                    const a = filters.slice();
-                    a[i] = e.target.value;
-                    F(a);
-                    O(0);
-                  }}
-                >
-                  <option value="">
-                    {other
-                      ? "全部來源"
-                      : [
-                          "全部主題",
-                          "型錄年份",
-                          "全部地區",
-                          "全部品牌",
-                          "全部類型",
-                        ][i]}
-                  </option>
-                  {list.map((v) => (
-                    <option key={v}>{v}</option>
-                  ))}
-                </select>
-              ))}
-              <button onClick={reset}>清除條件</button>
-            </div>
+            {!locked && (
+              <Discover
+                key={page + "-" + tab}
+                data={{
+                  products,
+                  base,
+                  references,
+                  sources: refs.map((r) => r[0]),
+                }}
+                other={other}
+                filters={filters}
+                total={len}
+                apply={(f) => {
+                  F(f);
+                  O(0);
+                }}
+                reset={reset}
+              />
+            )}
             <div id="grid">
-              {!user && (page > 1 || (!page && tab > 0 && tab < 4)) ? (
+              {locked ? (
                 <div className="empty">
                   <button className="cta" onClick={() => M("login")}>
                     登入後查看個人收藏
@@ -548,7 +545,10 @@ function App() {
                 ))
               ) : (
                 rows.slice(start, start + limit).map((p) => (
-                  <article key={p.id} className="card">
+                  <article
+                    key={p.id}
+                    className={owned(p.id) ? "card collected" : "card"}
+                  >
                     <button className="open" onClick={() => M(p.id)}>
                       <img
                         className="pic"
@@ -576,9 +576,11 @@ function App() {
                   </article>
                 ))
               )}
-              {!len && <div className="empty">目前沒有符合條件的資料</div>}
+              {!locked && !len && (
+                <div className="empty">目前沒有符合條件的資料</div>
+              )}
             </div>
-            {last > 0 && (
+            {!locked && last > 0 && (
               <div className="pager">
                 {[-1, 0, 1].map((n) =>
                   n ? (
@@ -590,7 +592,7 @@ function App() {
                       }
                       onClick={() => {
                         O(start / limit + n);
-                        document.querySelector(".tools")?.scrollIntoView();
+                        document.querySelector("#discover")?.scrollIntoView();
                       }}
                     >
                       {n < 0 ? "上一頁" : "下一頁"}

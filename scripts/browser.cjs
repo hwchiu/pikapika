@@ -46,6 +46,7 @@ async function smoke() {
       );
       await page.screenshot({ path: process.env.UI_SHOTS + "/home.png" });
     }
+    await require("./catalog-browser.cjs")(page);
     const search = page.getByRole("searchbox");
     await search.fill("京都 和服");
     assert.equal(await page.locator("article").count(), 4);
@@ -65,6 +66,19 @@ async function smoke() {
     await page.locator("input[type=password]").fill("test-password-1234");
     await page.locator("form .cta").click();
     await page.locator(".add.owned").waitFor();
+    const card = page.locator("article.collected").first();
+    const corner = await card.locator(".add").boundingBox();
+    const heart = await card.locator(".heart").boundingBox();
+    const box = await card.boundingBox();
+    assert.ok(
+      Math.abs(box.y - corner.y) < 3 &&
+        Math.abs(box.x + box.width - corner.x - corner.width) < 3,
+    );
+    assert.ok(Math.abs(box.y + box.height - heart.y - heart.height) < 10);
+    await card.locator(".heart").click();
+    await card.locator(".heart.liked").waitFor();
+    await card.locator(".heart").click();
+    await card.locator(".heart:not(.liked)").waitFor();
     await page.reload();
     await page.getByText("我的收藏", { exact: true }).click();
     await page.locator("article .owned").waitFor();
