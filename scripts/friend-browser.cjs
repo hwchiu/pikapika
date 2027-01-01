@@ -6,6 +6,7 @@ module.exports = async function friends(browser, a) {
   async function init(page, name) {
     await page.getByPlaceholder("公開暱稱").fill(name);
     await click(page, "建立名片");
+    if (name === "Alpha") await click(page, "＋ 新增好友");
     await page.locator(".pc canvas").waitFor();
     assert(
       await page.evaluate(
@@ -13,6 +14,8 @@ module.exports = async function friends(browser, a) {
       ),
     );
   }
+  await a.locator("article .heart").first().click();
+  await a.locator(".heart.liked").first().waitFor();
   await a.locator("nav button").nth(2).click();
   await init(a, "Alpha");
   const code = (
@@ -33,29 +36,55 @@ module.exports = async function friends(browser, a) {
     .locator(".pc canvas")
     .evaluate((el) => el.toDataURL().split(",")[1]);
   await b.getByLabel("好友代碼").fill("");
-  await b
-    .locator(".pc input[type=file]")
-    .setInputFiles({
-      name: "collector.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(image, "base64"),
-    });
+  await b.locator(".pc input[type=file]").setInputFiles({
+    name: "collector.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(image, "base64"),
+  });
   await click(b, "送出好友申請");
   await a.locator(".friend-dot").waitFor();
+  const shut = (page) => page.locator(".hub dialog [aria-label=關閉]").click();
+  const section = (page, i) =>
+    page.locator(".hub .sections button").nth(i).click();
+  await shut(a);
+  await section(a, 1);
   await click(a, "接受");
-  await b.getByText("對方分享 · 未分享").waitFor();
-  await a.locator(".row summary").click();
-  await a.locator(".row input[type=checkbox]").nth(1).click();
+  await click(b, "查看好友申請與回覆 ›");
+  await b.getByText("對方分享 · 尚未分享").waitFor();
+  await a.locator("button.member").first().click();
+  await a.locator(".hub .switch").nth(2).click();
   await b.getByText("對方分享 · 圖鑑狀態").waitFor();
+  await b.locator("button.member").first().click();
+  await b.locator(".hub .switch").first().click();
   await click(b, "查看圖鑑");
   await b.getByPlaceholder("搜尋名稱、標籤、條碼").fill("4521329269948");
   await b.getByText("Alpha · 已擁有", { exact: true }).first().waitFor();
-  await a.locator(".row input[type=checkbox]").nth(1).click();
+  await a.locator(".hub .switch").nth(2).click();
   await b.getByText("對方尚未分享。").waitFor();
   assert.equal(await b.getByText("Alpha · 已擁有").count(), 0);
+  await shut(b);
+  await a.locator(".hub .switch").nth(1).click();
+  await b.getByText("對方分享 · 願望清單").first().waitFor();
+  await section(b, 0);
+  await b.locator(".tiles button").first().click();
+  await click(b, "詢問代購");
+  await click(b, "送出詢問");
+  await shut(a);
+  await section(a, 2);
+  await a.locator(".hub button.member").first().click();
+  await click(a, "同意代購");
+  await click(b, "標記為已買到");
+  await click(a, "確認收貨");
+  await b
+    .locator(".hub h3")
+    .getByText("已收貨")
+    .or(b.locator(".hub h3").filter({ hasText: "已收貨" }))
+    .first()
+    .waitFor();
+  await shut(a);
   await b.close();
   await a.locator("nav button").nth(4).click();
   console.log(
-    "PASS friend QR, auth return, invitation, badge, two-way consent, share and revoke",
+    "PASS friend QR, auth return, invitation, badge, two-way consent, share, revoke and complete bilateral purchase",
   );
 };

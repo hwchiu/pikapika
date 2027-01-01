@@ -98,6 +98,24 @@ for (const mode of ["spark", "full"])
       );
       await assertFails(updateDoc(doc(a, id), { accepted: true }));
       await updateDoc(doc(b, id), { accepted: true, mb: 1 });
+      const move = (db, step) =>
+        updateDoc(doc(db, id), {
+          dealSide: "a",
+          dealKey: "a_plush",
+          orders: { a_plush: step },
+        });
+      await assertFails(move(b, 1));
+      await move(a, 1);
+      await assertFails(move(a, 2));
+      await assertFails(
+        updateDoc(doc(b, id), { orders: { a_plush: 2, b_plush: 1 } }),
+      );
+      await move(b, 2);
+      await assertFails(move(b, 3));
+      await move(a, 3);
+      await assertFails(move(a, 4));
+      await move(b, 4);
+      await assertFails(move(a, 1));
       await getDoc(doc(a, wish));
       await assertFails(getDoc(doc(a, cat)));
       await assertFails(updateDoc(doc(a, id), { mb: 3 }));

@@ -14,7 +14,8 @@ import {
   runTransaction,
 } from "firebase/firestore";
 import { auth, db } from "./firebase";
-import { Circle, type Card, type Person, type Model } from "./Circle";
+import { Hub, type Deal } from "./Hub";
+import { type Card, type Person, type Model } from "./Circle";
 import { pic } from "./panels";
 import type { Product } from "./main";
 
@@ -112,6 +113,7 @@ export function useCircle(uid = "") {
               rows.push({
                 uid: r[peer],
                 id: d.id,
+                orders: r.orders,
                 name: r[peer + "n"],
                 kind: r.accepted ? "friend" : side === "a" ? "out" : "in",
                 mask: r["m" + side],
@@ -319,111 +321,40 @@ export function FriendPage({
   products: Product[];
   choose: (id: string) => void;
 }) {
-  const [q, Q] = useState(""),
-    [limit, L] = useState(24);
-  const peer = s.model.people.find(
-    (p) => p.uid === s.selected && p.kind === "friend",
+  const owner = auth.currentUser?.uid || "";
+  const side = (p: Person) => (p.id?.startsWith(owner + "~") ? "a" : "b");
+  const deals: Deal[] = s.model.people.flatMap((p) =>
+    Object.entries(p.orders || {}).map(([k, step]) => ({
+      uid: p.uid,
+      pid: k.slice(2),
+      incoming: k[0] !== side(p),
+      step,
+    })),
   );
-  const [shop, Shop] = useState(false);
-  const group = peer ? [peer] : s.following;
-  const rows = products
-    .filter(
-      (p) =>
-        group.some((f) => s.values(f, 1)?.[p.id] || (peer && s.values(f, 2))) &&
-        [p.name, p.title, ...p.tags, ...p.barcode]
-          .join(" ")
-          .toLowerCase()
-          .includes(q.trim().toLowerCase()),
-    )
-    .sort(
-      (a, b) =>
-        Number(group.some((f) => s.values(f, 1)?.[b.id])) -
-        Number(group.some((f) => s.values(f, 1)?.[a.id])),
+  async function update(d: Deal, next: number) {
+    const p = s.model.people.find(
+      (p) => p.kind === "friend" && p.uid === d.uid,
     );
+    if (!p?.id) throw Error();
+    const buyer = d.incoming ? (side(p) === "a" ? "b" : "a") : side(p);
+    const k = buyer + "_" + d.pid;
+    const ref = doc(db, "friendships", p.id);
+    await runTransaction(db, async (tx) => {
+      const old = (await tx.get(ref)).data();
+      if (!old?.accepted || (old.orders?.[k] || 0) !== d.step) throw Error();
+      tx.update(ref, { dealSide: buyer, dealKey: k, ["orders." + k]: next });
+    });
+  }
   return (
-    <>
-      <div className="pc">
-        <h1>{peer ? peer.name + " 的圖鑑" : "好友圈"}</h1>
-        {peer && (
-          <button
-            onClick={() => {
-              s.back();
-              Q("");
-              L(24);
-            }}
-          >
-            ← 我的好友
-          </button>
-        )}
-        {!peer && group.length > 0 && (
-          <button
-            onClick={() => {
-              Shop(!shop);
-              Q("");
-              L(24);
-            }}
-          >
-            {shop ? "← 我的好友" : "查看代購清單"}
-          </button>
-        )}
-        {(peer || (shop && group.length > 0)) && (
-          <section>
-            <h2>{peer ? "分享給我的款式" : "代購清單 · 追蹤中的願望"}</h2>
-            <input
-              type="search"
-              placeholder="搜尋名稱、標籤、條碼"
-              value={q}
-              onChange={(e) => {
-                Q(e.target.value);
-                L(24);
-              }}
-            />
-            {!rows.length && (
-              <p>
-                {peer && !peer.access
-                  ? "對方尚未分享。"
-                  : "目前沒有可顯示的款式。"}
-              </p>
-            )}
-            {rows.slice(0, limit).map((p) => (
-              <div className="row" key={p.id}>
-                <button onClick={() => choose(p.id)}>
-                  <img
-                    alt=""
-                    width="44"
-                    height="44"
-                    style={{ objectFit: "contain" }}
-                    src={pic(p)}
-                  />
-                  {p.name}
-                </button>
-                <small>
-                  {group
-                    .filter((f) => peer || s.values(f, 1)?.[p.id])
-                    .map((f) => f.name + " · " + s.status(f, p.id))
-                    .join(" / ")}
-                </small>
-              </div>
-            ))}
-            {rows.length > limit && (
-              <button onClick={() => L(limit + 24)}>顯示更多</button>
-            )}
-          </section>
-        )}
-      </div>
-      {!peer && (!shop || !group.length) && (
-        <Circle
-          model={{
-            ...s.model,
-            view: (p) => {
-              Q("");
-              L(24);
-              s.model.view(p);
-              window.scrollTo(0, 0);
-            },
-          }}
-        />
-      )}
-    </>
+    <Hub
+      m={s.model}
+      owner={owner}
+      items={products}
+      photo={pic}
+      values={s.values}
+      open={choose}
+      deals={deals}
+      update={update}
+    />
   );
 }

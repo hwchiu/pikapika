@@ -13,6 +13,7 @@ export type Person = {
   mask?: number;
   access?: number;
   follow?: boolean;
+  orders?: Record<string, number>;
 };
 export type Model = {
   card?: Card;
@@ -102,12 +103,12 @@ function Pass({ card, notify }: { card: Card; notify: (s: string) => void }) {
   useEffect(() => {
     const c = ref.current!,
       g = c.getContext("2d")!;
-    g.fillStyle = "#10213b";
+    g.fillStyle = "#ffdb30";
     g.fillRect(0, 0, 900, 480);
-    g.fillStyle = "#ffdb24";
+    g.fillStyle = "#10213b";
     g.font = "900 34px sans-serif";
     g.fillText("PIKADEX   /   025", 52, 85);
-    g.fillStyle = "white";
+    g.fillStyle = "#10213b";
     g.font = "bold 52px sans-serif";
     g.fillText(card.name, 52, 217, 404);
     g.font = "24px sans-serif";
@@ -163,7 +164,7 @@ function Pass({ card, notify }: { card: Card; notify: (s: string) => void }) {
     </>
   );
 }
-const scope = ["未分享", "願望清單", "圖鑑狀態", "願望與圖鑑"];
+
 export function Circle({ model: m }: { model: Model }) {
   const [input, I] = useState(
       () => location.hash.match(/^#invite=(\d{12})$/)?.[1] || "",
@@ -212,7 +213,7 @@ export function Circle({ model: m }: { model: Model }) {
         return N(
           {
             friend: "已經是好友了。",
-            in: "對方已送出申請，請在下方接受。",
+            in: "對方已送出申請，請至我的好友接受。",
             out: "已送出申請，請等待回覆。",
             blocked: "此代碼無法使用。",
           }[old.kind!],
@@ -350,116 +351,6 @@ export function Circle({ model: m }: { model: Model }) {
         </section>
       </div>
       <p role="status">{m.error || msg}</p>
-      {(["in", "out", "friend", "blocked"] as const).map((kind) => {
-        const list = m.people.filter((x) => x.kind === kind);
-        if (!list.length && kind !== "friend") return null;
-        return (
-          <section key={kind}>
-            <h2>
-              {
-                {
-                  in: "收到的申請",
-                  out: "等待回覆",
-                  friend: "我的好友",
-                  blocked: "已封鎖",
-                }[kind]
-              }{" "}
-              · {list.length}
-            </h2>
-            {!list.length && <p>分享名片給親友，開始一起收藏。</p>}
-            {list.map((p) => (
-              <div key={p.uid} className="row">
-                <div className="who">
-                  <strong>{p.name}</strong>
-                  <small>
-                    {p.expires
-                      ? "到期日 " +
-                        new Date(p.expires).toLocaleDateString("zh-TW")
-                      : kind === "friend"
-                        ? "對方分享 · " + scope[p.access || 0]
-                        : ""}
-                  </small>
-                </div>
-                {kind === "in" && (
-                  <>
-                    <button className="yes" onClick={() => act("accept", p)}>
-                      接受
-                    </button>
-                    <button onClick={() => act("delete", p)}>婉拒</button>
-                  </>
-                )}
-                {kind === "out" && (
-                  <>
-                    {m.demo && (
-                      <button onClick={() => act("accept", p)}>
-                        模擬對方接受
-                      </button>
-                    )}
-                    <button onClick={() => act("delete", p)}>撤回</button>
-                  </>
-                )}
-                {kind === "friend" && (
-                  <>
-                    <button onClick={() => m.view(p)}>查看圖鑑</button>
-                    <button
-                      aria-pressed={p.follow}
-                      onClick={() => act("follow", p)}
-                    >
-                      {p.follow ? "取消追蹤" : "追蹤"}
-                    </button>
-                    <details>
-                      <summary>我分享的內容 · {scope[p.mask || 0]}</summary>
-                      <p>
-                        只分享勾選的項目，實物照片、數量、價格和備註保持私人。
-                      </p>
-                      {["願望清單", "圖鑑狀態"].map((s, i) => (
-                        <label key={s}>
-                          <input
-                            type="checkbox"
-                            disabled={busy}
-                            checked={!!((p.mask || 0) & (i + 1))}
-                            onChange={() =>
-                              act("share", p, (p.mask || 0) ^ (i + 1))
-                            }
-                          />
-                          {s}
-                        </label>
-                      ))}
-                      <button
-                        onClick={() =>
-                          confirm("解除好友並停止雙向分享？") &&
-                          act("delete", p)
-                        }
-                      >
-                        解除好友
-                      </button>
-                      <button
-                        onClick={() =>
-                          confirm("封鎖並解除好友？") && act("block", p)
-                        }
-                      >
-                        封鎖
-                      </button>
-                    </details>
-                  </>
-                )}
-                {kind === "in" && (
-                  <button
-                    onClick={() =>
-                      confirm("封鎖這位收藏家？") && act("block", p)
-                    }
-                  >
-                    封鎖
-                  </button>
-                )}
-                {kind === "blocked" && (
-                  <button onClick={() => act("unblock", p)}>解除封鎖</button>
-                )}
-              </div>
-            ))}
-          </section>
-        );
-      })}
     </div>
   );
 }

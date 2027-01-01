@@ -86,3 +86,9 @@ Both builds use Firebase Auth and Firestore directly. Release the matching rules
 The client refreshes the two views when sharing is enabled and while the owner's client is connected. Imports or changes made outside the app may appear only on the owner's next sync. The two view documents are intended for the current catalog size. Monitor document size and reads before expanding. Followed friends appear in item details and the combined shopping list. The standalone Site uses local demo identities and simulated purchase progress only. It cannot invite real accounts.
 
 Run `npm test` for both rulesets and `npm run test:full` with the seed described above for the browser flow. The two-context browser check covers an invitation across registration, local QR image decoding, a pending badge, acceptance, a scoped grant and immediate revocation. Before production, check camera and native sharing on physical devices and review abuse controls for public registration.
+
+### Friends dashboard
+
+The wish feed includes followed friends who share their wish list. It groups results by product ID, limits thumbnails to three per product, and shows up to four shortcuts plus the number of remaining eligible friends. Pins take precedence over recent selections. Named groups, recent selections and pins are private to this browser and account. The picker never grants access to collection data.
+
+Both deployments require the updated Firestore rules with this client. The accepted friendship stores a map of purchase requests by direction and product. The shopper can ask, cancel or mark bought. Only the recipient can agree, decline or confirm delivery. An agreed order must be marked bought before receipt. Deleting or blocking the friendship also removes its purchase history. No payments or messaging integrations are involved. The browser test exercises two accounts through the lifecycle.

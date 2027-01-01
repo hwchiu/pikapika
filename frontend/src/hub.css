@@ -1,0 +1,437 @@
+.hub {
+  color: #10213b;
+  max-width: 960px;
+  margin: 16px auto 100px;
+  font:
+    15px/1.5 Arial,
+    "Noto Sans TC",
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.hub * {
+  box-sizing: border-box;
+}
+.hub :is(h1, h2, h3) {
+  margin: 0;
+  letter-spacing: -0.5px;
+  text-align: left;
+  color: #10213b;
+}
+.hub h1 {
+  font-size: 30px;
+}
+.hub h2 {
+  font-size: 22px;
+}
+.hub h3 {
+  font-size: 17px;
+  margin: 22px 0 8px;
+}
+.hub small,
+.hub p,
+.hub .blank {
+  display: block;
+  font-size: 13px;
+  color: #637080;
+  font-weight: 400;
+}
+.hub .blank {
+  text-align: center;
+  padding: 36px 0;
+}
+.hub button,
+.hub input,
+.hub select {
+  font: inherit;
+  color: inherit;
+  border: none;
+  background: none;
+  min-height: 40px;
+  padding: 0;
+  cursor: pointer;
+  width: auto;
+  box-shadow: none;
+  letter-spacing: 0;
+}
+.hub button {
+  font-weight: 600;
+}
+.hub button:disabled {
+  opacity: 0.45;
+}
+.hub .between,
+.hub .member,
+.hub .sections,
+.hub .shortcuts,
+.hub .finder,
+.hub .pile,
+.hub .member label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hub .between {
+  justify-content: space-between;
+  margin: 12px 0;
+}
+.hub .gold,
+.hub .softbtn {
+  padding: 10px 16px;
+  background: #ffda24;
+  border-radius: 30px;
+  font-size: 14px;
+  font-weight: bold;
+}
+.hub .softbtn,
+.hub .big {
+  width: 100%;
+  border-radius: 14px;
+  margin: 10px 0;
+  font-size: 16px;
+  min-height: 48px;
+}
+.hub .softbtn {
+  background: #f2f4f7;
+}
+.hub .sections {
+  gap: 26px;
+  border-bottom: 1px solid #dce1e7;
+  margin: 6px 0 17px;
+}
+.hub .sections button {
+  position: relative;
+  padding: 12px 0;
+  border-radius: 0;
+  color: #747f8d;
+}
+.hub .sections button[aria-pressed="true"] {
+  color: #0f203a;
+  box-shadow: inset 0 -4px #ffce05;
+}
+.hub em {
+  position: absolute;
+  font: 700 11px/17px Arial;
+  background: #c83843;
+  color: #fff;
+  min-width: 17px;
+  border-radius: 16px;
+  top: 2px;
+}
+.hub .finder,
+.hub .between input {
+  border-radius: 14px;
+  background: #f3f5f7;
+  padding: 0 14px;
+  color: #69758a;
+  min-width: 0;
+  min-height: 46px;
+}
+.hub .finder input {
+  width: 0;
+  flex: 1;
+  cursor: text;
+  color: #11213b;
+  font-size: 16px;
+}
+.hub .between input {
+  flex: 1;
+}
+.hub .shortcuts {
+  margin: 19px 0;
+  gap: 6px;
+  justify-content: space-between;
+  max-width: 480px;
+}
+.hub .shortcuts button {
+  min-width: 0;
+  flex: 1;
+  max-width: 70px;
+  font-size: 12px;
+}
+.hub .shortcuts span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hub .headshot,
+.hub .shortcuts i {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #f7f2e8;
+  object-fit: cover;
+  object-position: 50% 30%;
+  display: grid;
+  place-items: center;
+  font: bold 15px Arial;
+}
+.hub .shortcuts :is(i, .headshot) {
+  margin: 3px auto 6px;
+  width: min(100%, 48px);
+  aspect-ratio: 1;
+  height: auto;
+  background-color: #f1f3f6;
+  object-fit: cover;
+}
+.hub .shortcuts [aria-pressed="true"] :is(i, .headshot) {
+  outline: 2px solid #f6c500;
+  outline-offset: 2px;
+  background: #ffdb29;
+}
+.hub select {
+  font-size: 14px;
+  color: #596879;
+}
+.hub .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 24px 16px;
+}
+.hub .tiles button {
+  text-align: left;
+  min-width: 0;
+  align-self: start;
+}
+.hub .tiles strong {
+  display: block;
+  margin: 8px 0 4px;
+  font-size: 15px;
+}
+.hub .frame,
+.hub .heroPic {
+  display: grid;
+  place-items: center;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #fff0eb;
+  aspect-ratio: 1.2;
+}
+.hub .tiles button:nth-child(4n + 2) .frame {
+  background: #eaf4fc;
+}
+.hub .tiles button:nth-child(4n + 3) .frame {
+  background: #ecf4e7;
+}
+.hub .tiles button:nth-child(4n) .frame {
+  background: #fff4d9;
+}
+.hub .heroPic {
+  background: linear-gradient(135deg, #fff8df, #ffe7a1);
+  max-height: 260px;
+  margin: auto;
+  width: 100%;
+}
+.hub :is(.frame, .heroPic) img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  padding: 10px;
+  mix-blend-mode: multiply;
+  transition: transform 0.2s;
+}
+.hub :is(.frame, .heroPic) {
+  grid-template-rows: 100%;
+}
+.hub button:hover .frame img {
+  transform: scale(1.04);
+}
+.hub .pile {
+  gap: 0;
+}
+.hub .pile img {
+  width: 25px;
+  height: 25px;
+  border: 2px solid white;
+  margin-right: -5px;
+}
+.hub .pile small {
+  margin-left: 12px;
+}
+.hub .member {
+  border-radius: 0;
+  width: 100%;
+  border-bottom: 1px solid #e9edf2;
+  padding: 13px 0;
+  text-align: left;
+  gap: 12px;
+}
+.hub .member span,
+.hub .member label {
+  flex: 1;
+  min-width: 0;
+  font-weight: 650;
+}
+.hub .member small {
+  margin-top: 4px;
+}
+.hub .tiny {
+  width: 64px;
+  height: 68px;
+  object-fit: contain;
+}
+.hub dialog {
+  background: white;
+  color: #10213b;
+  width: min(520px, 100%);
+  max-width: 100%;
+  max-height: 90dvh;
+  border: none;
+  padding: 0;
+  border-radius: 26px;
+  margin: auto;
+  overscroll-behavior: contain;
+}
+.hub dialog::backdrop {
+  background: #091a305c;
+  backdrop-filter: blur(3px);
+}
+.hub .inner {
+  padding: 0 22px 24px;
+}
+.hub .sheethead,
+.hub .sticky {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: white;
+  padding: 10px 0;
+  margin: 0;
+}
+.hub .sticky {
+  top: auto;
+  bottom: 0;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.hub .sheethead button {
+  font-size: 24px;
+  width: 40px;
+  background: #f2f4f6;
+  border-radius: 50%;
+}
+.hub .chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.hub .chips button {
+  padding: 6px 13px;
+  background: #f2f4f7;
+  border-radius: 22px;
+  font-size: 14px;
+}
+.hub .chips button[aria-pressed="true"] {
+  background: #ffdc35;
+}
+.hub .member input {
+  width: 21px;
+  height: 21px;
+  min-height: 0;
+  accent-color: #11213b;
+}
+.hub .member .switch {
+  appearance: none;
+  border-radius: 30px;
+  background: #d9dfe5;
+  width: 46px;
+  height: 27px;
+  padding: 3px;
+}
+.hub .switch:after {
+  content: "";
+  display: block;
+  background: white;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+}
+.hub .switch:checked {
+  background: #118461;
+}
+.hub .switch:checked:after {
+  margin-left: auto;
+}
+.hub center .headshot {
+  width: 88px;
+  height: 88px;
+  margin: 10px auto;
+}
+.hub center h2 {
+  text-align: center;
+}
+.hub .member button[aria-pressed] {
+  font-size: 24px;
+  min-width: 32px;
+}
+.hub .member button[aria-pressed="true"] {
+  color: #ba8100;
+}
+.hub ol {
+  border-left: 2px solid #e9ecf1;
+  list-style: none;
+  margin: 24px 10px;
+  padding: 0 20px;
+}
+.hub li {
+  color: #7a8595;
+  margin: 20px 0;
+}
+.hub li:before {
+  content: "";
+  display: inline-block;
+  border-radius: 100%;
+  background: #dce1e4;
+  width: 12px;
+  height: 12px;
+  margin: 0 15px 0 -27px;
+}
+.hub li.done {
+  color: #152239;
+  font-weight: bold;
+}
+.hub li.done:before {
+  background: #178963;
+}
+.hub .pc .duo {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.hub .pc section {
+  padding: 0;
+  border: none;
+}
+.hub .pc .ca {
+  justify-content: space-between;
+}
+.hub [role="alert"] {
+  position: sticky;
+  bottom: 75px;
+  color: white;
+  background: #17253e;
+  padding: 10px;
+  border-radius: 12px;
+}
+@media (max-width: 680px) {
+  .hub {
+    margin: 6px 6px 100px;
+  }
+  .hub .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 13px;
+  }
+  .hub dialog {
+    margin: auto auto 0;
+    border-radius: 26px 26px 0 0;
+  }
+  .hub .sections {
+    gap: 21px;
+  }
+  .hub .member {
+    gap: 9px;
+  }
+  .hub .gold {
+    padding: 10px 13px;
+  }
+}

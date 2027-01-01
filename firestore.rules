@@ -58,12 +58,28 @@ service cloud.firestore {
        && d.bn==get(card(d.b)).data.name && d.an==get(card(d.a)).data.name
        && clearPair(d.a,d.b) && !existsAfter(pair(d.b,d.a));
     }
+    // A single transition changes a single product on an accepted friendship.
+    function deal(old,d) {
+      let k=d.dealKey;
+      let side=d.dealSide;
+      let from=old.get('orders',{}).get(k,0);
+      let to=d.orders[k];
+      let buyer=side=='a'?old.a:old.b;
+      let recipient=side=='a'?old.b:old.a;
+      return old.accepted && side in ['a','b'] && k.matches('^'+side+'_[a-zA-Z0-9_-]{1,96}$')
+        && d.diff(old).affectedKeys().hasOnly(['dealKey','dealSide','orders'])
+        && d.orders.diff(old.get('orders',{})).affectedKeys().hasOnly([k])
+        && to is int && (
+          (mine(buyer) && ((from in [0,5,6] && to==1) || (from==2 && to==3) || (from in [1,2] && to==6)))
+          || (mine(recipient) && ((from==1 && to in [2,5]) || (from==3 && to==4)))
+        );
+    }
     function editPair(old,d){
       let changed=d.diff(old).affectedKeys();
       return party(old) && clearPair(old.a,old.b) && d.accepted==true
         && mask(d.ma) && mask(d.mb) && d.fa is bool && d.fb is bool
         && (old.accepted
-          ? ((mine(old.a) && changed.hasOnly(['ma','fa'])) || (mine(old.b) && changed.hasOnly(['mb','fb'])))
+          ? ((mine(old.a) && changed.hasOnly(['ma','fa'])) || (mine(old.b) && changed.hasOnly(['mb','fb'])) || deal(old,d))
           : (mine(old.b) && changed.hasOnly(['accepted','mb','fb'])
              && request.time<old.sent+duration.value(7,'d')));
     }
