@@ -18,6 +18,7 @@ async function smoke() {
     page.on("console", (m) => {
       if (m.type() === "error") console.log(m.text().slice(0, 160));
     });
+    const email = "collector" + Date.now() + "@example.org";
     await page.goto("http://127.0.0.1:5000");
     await page.locator("article").first().waitFor();
     const search = page.getByRole("searchbox");
@@ -33,8 +34,9 @@ async function smoke() {
     await search.fill("4521329269948");
     assert.equal(await page.locator("article").count(), 1);
     await page.locator(".add").click();
-    await page.getByText("註冊帳號").click();
-    await page.locator("input[type=email]").fill("smoke@example.org");
+    await page.getByText("忘記密碼？").waitFor();
+    await page.getByText("建立帳號").click();
+    await page.locator("input[type=email]").fill(email);
     await page.locator("input[type=password]").fill("test-password-1234");
     await page.locator("form .cta").click();
     await page.locator(".add.owned").waitFor();
@@ -44,6 +46,105 @@ async function smoke() {
     assert.equal(await page.locator("article").count(), 1);
     console.log(
       "PASS phone search, images, register, resume collection and reload",
+    );
+    const dialog = page.locator("dialog.product");
+    const capture = async (name) => {
+      if (process.env.UI_SHOTS) {
+        await page.waitForTimeout(350);
+        await page.screenshot({
+          path: process.env.UI_SHOTS + "/" + name + ".png",
+        });
+      }
+    };
+    await page.locator(".open").first().click();
+    await dialog.getByText("管理收藏").waitFor();
+    assert.equal(await dialog.locator(".variants button").count(), 4);
+    await dialog
+      .locator(".variants button")
+      .filter({ hasText: "♂ 標準娃娃" })
+      .click();
+    await dialog.getByText("4521329269917", { exact: true }).first().waitFor();
+    await capture("detail");
+    await dialog.locator(".enlarge").click();
+    await page.locator(".zoom .dismiss").click();
+    await dialog.locator(".actions .cta").click();
+    await dialog.getByText("管理收藏").click();
+    await dialog.locator(".entry").first().click();
+    await page.locator("input[name=location]").fill("展示櫃");
+    await page.locator(".editor .cta").click();
+    await dialog.getByText(/展示櫃/).waitFor();
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await capture("desktop");
+    await dialog.locator(".dismiss").click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByText("我的帳號", { exact: true }).click();
+    const profile = page.locator("dialog.profile");
+    await profile.getByText("帳號管理").click();
+    await profile.getByLabel("顯示名稱").fill("Sherry");
+    await profile.getByText("儲存名稱").click();
+    await profile.getByText("名稱已更新").waitFor();
+    await profile.getByText("返回").click();
+    await profile.getByText("Sherry", { exact: true }).waitFor();
+    await capture("account");
+    await profile.getByText("匯入收藏狀態與願望清單").click();
+    await profile.locator("input[type=file]").setInputFiles({
+      name: "data.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(
+        JSON.stringify({
+          pikadex: 3,
+          state: {
+            unknown: { status: 1 },
+            "9b089d52": { status: 2, like: true },
+          },
+        }),
+      ),
+    });
+    await profile.getByText(/略過 1 筆未知/).waitFor();
+    await profile.getByText("確認合併").click();
+    await profile.getByText(/已處理 1 筆/).waitFor();
+    await profile.getByText("返回").click();
+    await profile.getByText("登出").click();
+    await page.locator("header").getByText("登入").click();
+    await capture("login");
+    await page.getByText("忘記密碼？").click();
+    await page.getByText("返回登入").click();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.locator("input[type=email]").fill(email);
+    await page.locator("input[type=password]").fill("test-password-1234");
+    await page.locator(".login .cta").click();
+    await page.getByText("我的帳號", { exact: true }).click();
+    await profile.getByText("Sherry", { exact: true }).waitFor();
+    await profile
+      .locator(".numbers button")
+      .first()
+      .filter({ hasText: "2" })
+      .waitFor();
+    await capture("accountDesktop");
+    await profile.locator(".dismiss").click();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await search.fill("4521329269917");
+    await page.locator(".open").first().click();
+    await dialog.getByText("管理收藏").waitFor();
+    await dialog.evaluate((d) =>
+      Promise.all(d.getAnimations().map((a) => a.finished)),
+    );
+    await capture("compact");
+    assert(
+      await dialog.evaluate(
+        (d) =>
+          d.scrollWidth <= d.clientWidth &&
+          d.querySelector(".actions").getBoundingClientRect().bottom <=
+            innerHeight + 1,
+      ),
+    );
+    await dialog.locator(".wish[aria-pressed=true]").waitFor();
+    await dialog.getByText("商品資料", { exact: false }).first().click();
+    await dialog.locator("dl").waitFor();
+    await dialog.locator(".actions .cta").click();
+    await dialog.getByText(/展示櫃/).waitFor();
+    console.log(
+      "PASS variant switch, zoom, item edit, profile, import, logout & reset navigation",
     );
   } finally {
     await browser.close();

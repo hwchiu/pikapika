@@ -2,33 +2,23 @@ import { uploadCover } from "./firebase";
 import React, { useState as state, useEffect, useRef, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { create } from "zustand";
-import {
-  onAuthStateChanged,
-  signOut,
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  GoogleAuthProvider,
-  sendPasswordResetEmail,
-  sendEmailVerification,
-  User,
-} from "firebase/auth";
+import { onAuthStateChanged, User } from "firebase/auth";
 import {
   auth,
   account,
   manage,
   subscribe,
   listen,
-  pathURL,
-  upload,
-  viewPhoto,
   fileJSON,
   spark,
 } from "./firebase";
 import "./style.css";
 import face from "./face.svg";
 import ball from "./ball.svg";
-type Product = {
+import { Login, Profile } from "./member";
+import { Modal, Detail, date, pic } from "./panels";
+import "./panels.css";
+export type Product = {
   id: string;
   name: string;
   title: string;
@@ -47,7 +37,7 @@ type Product = {
   source: string;
   series: string;
 };
-type Row = Record<string, any>;
+export type Row = Record<string, any>;
 const useData = create<{
   products: Product[];
   releases: Row[];
@@ -63,102 +53,6 @@ const fold = (s: string) =>
     .replaceAll("皮卡丘", "pikachu")
     .replaceAll("ピカチュウ", "pikachu");
 const pages = ["圖鑑", "發售情報", "願望清單", "我的收藏"];
-const date = (s: string) =>
-  s.includes("T")
-    ? new Date(s).toLocaleString("zh-TW", { timeZoneName: "short" })
-    : s === "TBA"
-      ? "待確認"
-      : s;
-const pic = (p: Product) => (p.image ? pathURL(p.image) : ball);
-function Modal({
-  children,
-  close,
-}: {
-  children: React.ReactNode;
-  close: () => void;
-}) {
-  const el = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    el.current?.showModal();
-  }, []);
-  return (
-    <dialog
-      ref={el}
-      onCancel={close}
-      onClick={(e) => {
-        if (
-          e.target === el.current &&
-          e.clientY < el.current!.getBoundingClientRect().top
-        )
-          close();
-      }}
-    >
-      <button className="close" aria-label="關閉" onClick={close}>
-        ✕
-      </button>
-      {children}
-    </dialog>
-  );
-}
-function Login({ done }: { done: () => void }) {
-  const [signup, set] = state(false),
-    [email, E] = state(""),
-    [pw, P] = state(""),
-    [info, I] = state("");
-  const submit = async (op: string) => {
-    try {
-      if (op === "reset") {
-        await sendPasswordResetEmail(auth, email);
-        return I("已寄送重設密碼信件");
-      }
-      if (op === "google")
-        await signInWithPopup(auth, new GoogleAuthProvider());
-      else if (signup) {
-        const r = await createUserWithEmailAndPassword(auth, email, pw);
-        await sendEmailVerification(r.user).catch(() => {});
-      } else await signInWithEmailAndPassword(auth, email, pw);
-      done();
-    } catch (e: any) {
-      I("操作失敗，請檢查帳號與密碼。 " + e.code);
-    }
-  };
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit("email");
-      }}
-    >
-      <h2>{signup ? "建立收藏家帳號" : "登入 PIKADEX"}</h2>
-      <button type="button" className="pill" onClick={() => submit("google")}>
-        使用 Google 登入
-      </button>
-      <input
-        type="email"
-        placeholder="電子信箱"
-        required
-        value={email}
-        onChange={(e) => E(e.target.value)}
-      />
-      <input
-        type="password"
-        placeholder="密碼，至少 6 碼"
-        minLength={6}
-        required
-        value={pw}
-        onChange={(e) => P(e.target.value)}
-      />
-      <button className="cta">{signup ? "註冊" : "登入"}</button>
-      <button className="txt" type="button" onClick={() => set(!signup)}>
-        {signup ? "已有帳號" : "註冊帳號"}
-      </button>
-      <button type="button" className="txt" onClick={() => submit("reset")}>
-        忘記密碼
-      </button>
-      <p>{info}</p>
-    </form>
-  );
-}
 function Admin({ run }: { run: (f: () => Promise<any>) => void }) {
   const [rows, R] = state<Row[]>([]),
     [runs, H] = state<Row[]>([]),
@@ -273,13 +167,15 @@ function App() {
     [message, N] = state(""),
     [refs, R] = state<string[][]>([]),
     [error, Err] = state("");
+  useEffect(() => N(""), [modal]);
+  const returnTo = useRef("");
   const pending = useRef<null | (() => Promise<any>)>(null);
   const run = async (f: () => Promise<any>) => {
     if (busy) return;
     B(true);
     try {
       await f();
-      N("已完成");
+      N(modal === "admin" || admin ? "已完成" : "");
     } catch (e: any) {
       N(e.message);
     } finally {
@@ -288,6 +184,7 @@ function App() {
   };
   const personal = (f: () => Promise<any>) => {
     if (!auth.currentUser) {
+      returnTo.current = modal;
       pending.current = f;
       M("login");
     } else run(f);
@@ -442,7 +339,7 @@ function App() {
     owned = (id: string) => records[id]?.status === 1;
   const act = (id: string, op: string, rest: Row = {}) =>
     personal(() => account({ op, productId: id, ...rest }));
-  const buttons = (p: Product, detail = false) => (
+  const buttons = (p: Product) => (
     <>
       <button
         className={"heart " + (records[p.id]?.like ? "liked" : "")}
@@ -455,12 +352,12 @@ function App() {
       <button
         aria-label="收藏"
         aria-pressed={owned(p.id)}
-        className={detail ? "cta" : "add " + (owned(p.id) ? "owned" : "")}
-        onClick={() => act(p.id, "status", { status: owned(p.id) ? 0 : 1 })}
+        className={"add " + (owned(p.id) ? "owned" : "")}
+        onClick={() =>
+          owned(p.id) ? M(p.id) : act(p.id, "status", { status: 1 })
+        }
       >
-        {owned(p.id)
-          ? "✓" + (detail ? " 已收藏" : "")
-          : "＋" + (detail ? " 加入收藏" : "")}
+        {owned(p.id) ? "✓" : "＋"}
       </button>
     </>
   );
@@ -475,32 +372,11 @@ function App() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
-  const restore = async (file: File) => {
-    const f = JSON.parse(await file.text());
-    if (![2, 3].includes(f.pikadex) || !f.state)
-      throw Error("請選擇 PIKADEX 備份");
-    const ids = new Set(products.map((x) => x.id)),
-      entries = Object.entries(f.state);
-    const batch = entries
-      .filter(([k]) => ids.has(k))
-      .map(([productId, a]: any) => ({
-        productId,
-        status: a.status || 0,
-        like: !!a.like,
-      }));
-    if (
-      !confirm(
-        "合併 " +
-          batch.length +
-          " 筆收藏狀態和願望，保留目前已設定的狀態。略過 " +
-          (entries.length - batch.length) +
-          " 筆未知款。",
-      )
-    )
-      return;
-    for (let i = 0; i < batch.length; i += 20)
-      await account({ op: "importBatch", records: batch.slice(i, i + 20) });
-  };
+  function close() {
+    M(modal === "login" ? returnTo.current : "");
+    returnTo.current = "";
+    pending.current = null;
+  }
   return (
     <>
       <header>
@@ -691,220 +567,64 @@ function App() {
       {modal && (
         <Modal
           key={modal}
-          close={() => {
-            M("");
-            pending.current = null;
-          }}
+          kind={current ? "product" : modal}
+          label={
+            current?.name ||
+            { login: "會員登入", profile: "我的帳號", admin: "管理後台" }[
+              modal
+            ] ||
+            "PIKADEX"
+          }
+          close={close}
         >
           {modal === "login" && (
             <Login
+              close={close}
+              resume={!!pending.current}
               done={() => {
-                M("");
                 const f = pending.current;
-                pending.current = null;
+                close();
                 if (f) run(f);
               }}
             />
           )}
           {modal === "profile" && user && (
-            <>
-              <h2>我的帳號</h2>
-              <p>{user.email}</p>
-              {!user.emailVerified && (
-                <button
-                  className="txt"
-                  onClick={() => run(() => sendEmailVerification(user))}
-                >
-                  重寄驗證信
-                </button>
-              )}
-              <p>
-                {items.length} 隻實物 ·{" "}
-                {Object.values(records).filter((r) => r.like).length} 個願望
-              </p>
-              <button className="pill" onClick={backup}>
-                匯出收藏與實物資料
-              </button>
-              <p>匯入舊版收藏狀態及願望清單</p>
-              <input
-                type="file"
-                accept=".json"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) run(() => restore(file));
-                }}
-              />
-              {admin && !spark && (
-                <button className="txt" onClick={() => M("admin")}>
-                  管理後台
-                </button>
-              )}
-              <button
-                className="txt"
-                onClick={async () => {
-                  await signOut(auth);
-                  M("");
-                  go(0);
-                }}
-              >
-                登出
-              </button>
-              <button
-                className="txt"
-                onClick={() => {
-                  if (confirm("永久刪除帳號、私人照片和收藏？"))
-                    run(async () => {
-                      await account({ op: "delete" });
-                      await signOut(auth);
-                      M("");
-                      go(0);
-                    });
-                }}
-              >
-                刪除帳號
-              </button>
-            </>
+            <Profile
+              user={user}
+              records={records}
+              total={items.length}
+              ids={new Set(products.map((p) => p.id))}
+              jump={(i) => {
+                close();
+                go(i);
+              }}
+              backup={backup}
+              leave={() => {
+                close();
+                go(0);
+              }}
+              admin={admin && !spark ? () => M("admin") : undefined}
+            />
           )}
           {modal === "admin" && admin && <Admin run={run} />}
           {current && (
-            <>
-              <img className="pic" src={pic(current)} alt={current.name} />
-              <span className="sub">
-                {current.brand} · {current.country} · {current.id}
-              </span>
-              <h2>{current.name}</h2>
-              <p>{current.original || current.title}</p>
-              {current.tags.map((t) => (
-                <button
-                  key={t}
-                  className="tag"
-                  onClick={() => {
-                    go(0);
-                    Q(t);
-                    M("");
-                  }}
-                >
-                  {t}
-                </button>
-              ))}
-              <p>
-                型錄日期 {date(current.date)} · {current.size}
-                <br />
-                {current.barcode.join(" / ")}
-              </p>
-              {products
-                .filter(
-                  (p) => p.family === current.family && p.id !== current.id,
-                )
-                .map((p) => (
-                  <button
-                    key={p.id}
-                    className="sibling"
-                    onClick={() => M(p.id)}
-                  >
-                    <img src={pic(p)} />
-                    {p.size}
-                    {owned(p.id) ? " ✓" : ""}
-                  </button>
-                ))}
-              {releases
-                .filter((r) => r.productId === current.id)
-                .map((r) => (
-                  <p key={r.date}>
-                    {date(r.date)} · {r.method}
-                    <br />
-                    <a target="_blank" rel="noreferrer" href={r.url}>
-                      發售公告 ↗
-                    </a>
-                  </p>
-                ))}
-              <p>
-                <a href={current.source} target="_blank" rel="noreferrer">
-                  型錄來源 ↗
-                </a>
-              </p>
-              {user && (
-                <>
-                  <b>實物紀錄 · {records[current.id]?.quantity || 0} 隻</b>
-                  {items
-                    .filter((v) => v.productId === current.id)
-                    .map((v) => (
-                      <details key={v.id}>
-                        <summary>
-                          {v.location || "尚未設定位置"} ·{" "}
-                          {v.notes || "編輯紀錄"}
-                        </summary>
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            const form = new FormData(e.currentTarget);
-                            const file = form.get("image") as File | null;
-                            form.delete("image");
-                            run(async () =>
-                              account({
-                                op: "edit",
-                                productId: current.id,
-                                itemId: v.id,
-                                ...Object.fromEntries(form),
-                                ...(file?.size
-                                  ? { photo: await upload(file) }
-                                  : {}),
-                              }),
-                            );
-                          }}
-                        >
-                          {Object.entries({
-                            location: "收納位置",
-                            acquired: "取得日期",
-                            condition: "保存狀態",
-                            tagCondition: "吊牌狀態",
-                            price: "購入價格",
-                            currency: "幣別",
-                            notes: "紀念故事",
-                          }).map(([k, label]) => (
-                            <input
-                              key={k}
-                              name={k}
-                              aria-label={label}
-                              placeholder={label}
-                              defaultValue={v[k]}
-                              maxLength={500}
-                            />
-                          ))}
-                          {spark ? (
-                            <small>純免費版暫不支援上傳實物照片</small>
-                          ) : (
-                            <input
-                              type="file"
-                              name="image"
-                              accept="image/jpeg,image/png,image/webp"
-                            />
-                          )}
-                          {!spark && v.photo && <Photo path={v.photo} />}
-                          <button className="pill">儲存</button>
-                          <button
-                            type="button"
-                            className="txt"
-                            onClick={() => {
-                              if (confirm("移除這一隻實物紀錄？"))
-                                act(current.id, "remove", { itemId: v.id });
-                            }}
-                          >
-                            移除實物
-                          </button>
-                        </form>
-                      </details>
-                    ))}
-                  <button
-                    className="txt"
-                    onClick={() =>
-                      act(current.id, "add", { itemId: crypto.randomUUID() })
-                    }
-                  >
-                    ＋ 新增一隻實物
-                  </button>
-                </>
-              )}
+            <Detail
+              p={current}
+              all={products}
+              sale={sales.get(current.id)}
+              records={records}
+              items={items.filter((v) => v.productId === current.id)}
+              member={!!user}
+              choose={M}
+              search={(t) => {
+                go(0);
+                Q(t);
+                close();
+              }}
+              act={act}
+              busy={busy}
+              message={message}
+            >
               {admin && !spark && (
                 <details>
                   <summary>管理商品及發售</summary>
@@ -979,24 +699,9 @@ function App() {
                   </form>
                 </details>
               )}
-              <div className="row controls">
-                {buttons(current, true)}
-                <button
-                  className="pill"
-                  onClick={() =>
-                    act(current.id, "status", {
-                      status: records[current.id]?.status === 2 ? 0 : 2,
-                    })
-                  }
-                >
-                  {records[current.id]?.status === 2
-                    ? "✓ 未擁有"
-                    : "確認未擁有"}
-                </button>
-              </div>
-            </>
+            </Detail>
           )}
-          {message && <p role="status">{message}</p>}
+          {!current && message && <p role="status">{message}</p>}
         </Modal>
       )}
       {!modal && (busy || message) && (
@@ -1006,24 +711,5 @@ function App() {
       )}
     </>
   );
-}
-function Photo({ path }: { path: string }) {
-  const [url, set] = state("");
-  useEffect(() => {
-    let src = "";
-    let active = true;
-    viewPhoto(path)
-      .then((u) => {
-        src = u;
-        if (active) set(u);
-        else URL.revokeObjectURL(u);
-      })
-      .catch(() => set(""));
-    return () => {
-      active = false;
-      URL.revokeObjectURL(src);
-    };
-  }, [path]);
-  return url ? <img className="pic" src={url} /> : null;
 }
 createRoot(document.getElementById("root")!).render(<App />);
