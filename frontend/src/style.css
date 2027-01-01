@@ -58,21 +58,27 @@ nav,
 .bar {
   height: 76px;
 }
-.logo {
-  font: italic 1000 26px Arial;
-  letter-spacing: -1px;
-  display: flex;
+.brand {
+  display: inline-flex;
   align-items: center;
   gap: 7px;
-  -webkit-text-stroke: 1px;
+  vertical-align: middle;
 }
-.logo small {
-  font: 900 13px Arial;
-  background: #ffdb24;
-  border-radius: 5px;
-  padding: 4px;
-  letter-spacing: 0;
-  -webkit-text-stroke: 0;
+.brand img {
+  display: block;
+}
+.tab-icon {
+  display: none;
+  fill: white;
+}
+.tab-icon .inset {
+  fill: #081435;
+}
+.active .tab-icon {
+  fill: #ffdc09;
+}
+.active .tab-icon .inset {
+  fill: white;
 }
 nav {
   height: 100%;
@@ -383,8 +389,13 @@ dialog .row button {
   .bar {
     height: 60px;
   }
-  .logo {
-    font-size: 22px;
+  .brand img:first-child {
+    width: 30px;
+    height: 35px;
+  }
+  .brand img:last-child {
+    width: 111px;
+    height: auto;
   }
   .demo {
     display: block;
@@ -405,14 +416,12 @@ dialog .row button {
     flex: 1;
     font-size: 12px;
   }
-  nav svg {
+  nav .tab-icon {
     display: block;
     margin: 0 auto 4px;
   }
   nav .active:after {
-    top: 0;
-    left: 30%;
-    right: 30%;
+    display: none;
   }
   .hero {
     padding: 18px;
@@ -816,13 +825,8 @@ a {
   max-width: 90%;
   white-space: normal;
 }
-.logo img {
-  height: 33px;
-}
+
 @media (max-width: 740px) {
-  nav button {
-    font-size: 14px;
-  }
   .pick select {
     min-width: 0;
   }
@@ -830,5 +834,18 @@ a {
     font-size: 13px;
     height: 36px;
     padding: 0 12px;
+  }
+}
+@media (max-width: 740px) and (prefers-reduced-motion: no-preference) {
+  .tab-icon {
+    transition: fill 0.15s;
+  }
+  nav .active .tab-icon {
+    animation: tab-in 0.22s ease-out;
+  }
+  @keyframes tab-in {
+    50% {
+      transform: translateY(-2px) scale(1.08);
+    }
   }
 }

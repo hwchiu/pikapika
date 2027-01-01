@@ -12,7 +12,7 @@ import {
 } from "firebase/auth";
 import { auth, account } from "./firebase";
 import face from "./face.svg";
-import ball from "./ball.svg";
+import { Brand } from "./brand";
 type Row = Record<string, any>;
 const errors: Record<string, string> = {
   "auth/email-already-in-use": "這個信箱已註冊，請登入或重設密碼。",
@@ -85,10 +85,9 @@ export function Login({
       }}
     >
       <div className="wordmark">
-        <img src={ball} width="27" alt="" />
-        PIKADEX
+        <Brand />
       </div>
-      <h2>{reset ? "重設密碼" : signup ? "建立收藏家帳號" : "登入 PIKADEX"}</h2>
+      <h2>{reset ? "重設密碼" : signup ? "建立收藏家帳號" : "登入 Pikadex"}</h2>
       <p>
         {reset
           ? "輸入註冊信箱，取得重設密碼的連結。"

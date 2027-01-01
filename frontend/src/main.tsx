@@ -14,7 +14,7 @@ import {
 } from "./firebase";
 import "./style.css";
 import face from "./face.svg";
-import ball from "./ball.svg";
+import { Brand, TabIcon } from "./brand";
 import { Login, Profile } from "./member";
 import { Modal, Detail, date, pic } from "./panels";
 import "./panels.css";
@@ -382,16 +382,17 @@ function App() {
       <header>
         <div className="bar">
           <button className="logo" onClick={() => go(0)}>
-            <img width="33" src={ball} />
-            PIKADEX <small>025</small>
+            <Brand />
           </button>
-          <nav>
+          <nav aria-label="主要選單">
             {pages.map((v, i) => (
               <button
                 key={v}
+                aria-current={page === i ? "page" : undefined}
                 className={page === i ? "active" : ""}
                 onClick={() => go(i)}
               >
+                <TabIcon index={i} />
                 {v}
               </button>
             ))}

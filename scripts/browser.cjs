@@ -21,6 +21,31 @@ async function smoke() {
     const email = "collector" + Date.now() + "@example.org";
     await page.goto("http://127.0.0.1:5000");
     await page.locator("article").first().waitFor();
+    const tabs = page.locator("nav button");
+    assert.equal(await page.locator("nav .tab-icon:visible").count(), 4);
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll(".brand img")].every((i) => i.naturalWidth),
+    );
+    for (const i of [1, 2, 3, 0]) {
+      await tabs.nth(i).click();
+      assert.equal(await tabs.nth(i).getAttribute("aria-current"), "page");
+      assert.equal(
+        await tabs
+          .nth(i)
+          .locator("svg")
+          .evaluate(async (svg) => {
+            await Promise.all(svg.getAnimations().map((a) => a.finished));
+            return getComputedStyle(svg).fill;
+          }),
+        "rgb(255, 220, 9)",
+      );
+    }
+    if (process.env.UI_SHOTS) {
+      await page.waitForFunction(
+        () => document.querySelector("article img")?.naturalWidth,
+      );
+      await page.screenshot({ path: process.env.UI_SHOTS + "/home.png" });
+    }
     const search = page.getByRole("searchbox");
     await search.fill("京都 和服");
     assert.equal(await page.locator("article").count(), 4);
