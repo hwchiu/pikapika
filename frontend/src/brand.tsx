@@ -40,17 +40,29 @@ const icons = [
     <path d="M1.6 7L5 3H19L22.4 7Q23 9.5 21 9.5H3Q1 9.5 1.6 7Z" />
     <path fill="none" d="M9 15L11 17L15.5 12.5" />
   </>,
+  <>
+    <path d="M21 49L12 46L14 40L6 39L2 24L14 21L15 32L21 32L18 42L24 43Z" />
+    <path d="M59 49L68 46L66 40L74 39L78 25Q78 18 71 23Q65 17 65 25L65 32L59 32L62 42L56 43Z" />
+    <path d="M39 48Q36 54 22 52Q11 51 18 36L21 31Q14 26 19 18Q11 12 9 4Q18 5 25 13L31 12Q32 6 38 2Q40 8 37 15Q43 20 40 28L36 32Q43 38 39 48Z" />
+    <path d="M40 48Q45 54 58 52Q69 51 62 36L59 31Q66 26 61 18Q69 12 71 4Q62 5 55 13L49 12Q48 6 42 2Q40 8 43 15Q37 21 40 28L44 32Q37 39 40 48Z" />
+    <path
+      d="M10 5L16 7L13 11ZM38 3L34 8L38 9ZM70 5L64 7L67 11ZM42 3L46 8L42 9Z"
+      strokeWidth="2"
+      fill="#081435"
+    />
+    <path d="M18 38L25 39M62 38L55 39" />
+  </>,
 ];
 export function TabIcon({ index }: { index: number }) {
   return (
     <svg
       className="tab-icon"
       aria-hidden="true"
-      viewBox="0 0 24 24"
-      width="24"
+      viewBox={index === 4 ? "0 0 80 56" : "0 0 24 24"}
+      width={index === 4 ? 34 : 24}
       height="24"
       stroke="#081435"
-      strokeWidth="1.9"
+      strokeWidth={index === 4 ? 3.6 : 1.9}
       strokeLinejoin="round"
       strokeLinecap="round"
     >

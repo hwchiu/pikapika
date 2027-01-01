@@ -22,11 +22,11 @@ async function smoke() {
     await page.goto("http://127.0.0.1:5000");
     await page.locator("article").first().waitFor();
     const tabs = page.locator("nav button");
-    assert.equal(await page.locator("nav .tab-icon:visible").count(), 4);
+    assert.equal(await page.locator("nav .tab-icon:visible").count(), 5);
     await page.waitForFunction(() =>
       [...document.querySelectorAll(".brand img")].every((i) => i.naturalWidth),
     );
-    for (const i of [1, 2, 3, 0]) {
+    for (const i of [1, 2, 3, 4, 0]) {
       await tabs.nth(i).click();
       assert.equal(await tabs.nth(i).getAttribute("aria-current"), "page");
       assert.equal(
@@ -72,6 +72,7 @@ async function smoke() {
     console.log(
       "PASS phone search, images, register, resume collection and reload",
     );
+    await require("./friend-browser.cjs")(browser, page);
     const dialog = page.locator("dialog.product");
     const capture = async (name) => {
       if (process.env.UI_SHOTS) {

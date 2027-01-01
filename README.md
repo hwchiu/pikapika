@@ -70,3 +70,19 @@ The first version embeds brand, series, tags and identifiers and groups variants
 Monday 06:00 Asia/Taipei. Three adapters cover PikaLibrary's full sitemap including historical additions, Banpresto's Pikachu feed and recent Japanese official goods announcements. The first Monday expands the official article sample. Coverage is bounded by source availability and the upstream list. Additional Asian markets, overseas manufacturers, image licensing, and multi-channel release history require further work. No live inventory inference.
 
 Run keys, a lease, stable candidate IDs and exact identifier checks prevent simple replays. Ambiguous products require review. A successful scan can legitimately yield zero matches. Inspect source failures and pending records under 我的帳號 → 管理後台. Recover a failed publication using 重建索引. Changing the catalog pointer does not alter private records. Public snapshots remain cached, so never put private data in catalog documents.
+
+## Phase 1.1 · 好友圈
+
+Both builds use Firebase Auth and Firestore directly. Release the matching rules (`firestore.spark.rules` for Spark, `firestore.rules` for Functions) with the web client. Include the updated account deletion function for Functions deployments. No new secrets, external QR service, or profile migration are needed. Existing members create a public nickname on first use. Camera scanning requires a secure context. An uploaded QR image, a pasted 12-digit code or a same-site invitation URL also work.
+
+| Firestore path | Visibility and lifecycle |
+| --- | --- |
+| collectors/{uid} | Owner only. Nickname, active code and invitation switch. |
+| friendCodes/{code} | Exact authenticated lookup only. A rotation atomically retires the old code and preserves existing relationships and pending invitations. |
+| friendships/{sender}~{recipient} | Two participants. Seven days to accept, enforced by server time. Clients remove expired requests on sync. Each side controls only its own sharing mask (1 wishes, 2 catalog, 3 both, default 0) and follow flag. |
+| circleViews/{uid}/parts/{wishes or catalog} | Readable by the owner and individually authorized friends. Only product IDs mapped to true or status 1/2. An absent status means unknown. Source records stay private. |
+| blocks/{uid}/people/{peer} | Owner only. Blocking removes the edge in the same batch. Unblocking does not restore it. |
+
+The client refreshes the two views when sharing is enabled and while the owner's client is connected. Imports or changes made outside the app may appear only on the owner's next sync. The two view documents are intended for the current catalog size. Monitor document size and reads before expanding. Followed friends appear in item details and the combined shopping list. The standalone Site uses local demo identities and simulated purchase progress only. It cannot invite real accounts.
+
+Run `npm test` for both rulesets and `npm run test:full` with the seed described above for the browser flow. The two-context browser check covers an invitation across registration, local QR image decoding, a pending badge, acceptance, a scoped grant and immediate revocation. Before production, check camera and native sharing on physical devices and review abuse controls for public registration.

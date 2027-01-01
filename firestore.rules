@@ -8,5 +8,82 @@ service cloud.firestore {
   match /releases/{id} { allow read: if resource.data.published == true || admin(); }
   match /public/{id} { allow read: if true; }
   match /{col}/{id} { allow read: if col in ['sources','discoveryRuns','candidates','auditLogs','catalogVersions','mergeHistory'] && admin(); }
- }
+     // Circle 1.1 — identical contracts in Spark and Functions deployments.
+    function mine(u) {return request.auth != null && request.auth.uid == u;}
+    function card(u) {return /databases/$(database)/documents/collectors/$(u);}
+    function codePath(c) {return /databases/$(database)/documents/friendCodes/$(c);}
+    function pair(a,b) {let k=a+'~'+b; return /databases/$(database)/documents/friendships/$(k);}
+    function blocked(a,b) {return exists(/databases/$(database)/documents/blocks/$(a)/people/$(b));}
+    function clearPair(a,b) {return !blocked(a,b) && !blocked(b,a);}
+    function validName(n) {return n is string && n.size()>0 && n.size()<=40;}
+    function validCard(u,d) {
+      return d.keys().hasOnly(['name','code','open']) && validName(d.name)
+        && d.code.matches('^[0-9]{12}$') && d.open is bool
+        && getAfter(codePath(d.code)).data.uid==u;
+    }
+    match /collectors/{u} {
+      allow get: if mine(u);
+      allow create: if mine(u) && validCard(u,request.resource.data);
+      allow update: if mine(u) && validCard(u,request.resource.data)
+        && (resource.data.code==request.resource.data.code || getAfter(codePath(resource.data.code)).data.retired==true);
+      allow delete: if mine(u) && getAfter(codePath(resource.data.code)).data.retired==true;
+    }
+    match /friendCodes/{c} {
+      allow get: if request.auth!=null && (mine(resource.data.uid) ||
+        (get(card(resource.data.uid)).data.open && clearPair(request.auth.uid,resource.data.uid)));
+      allow create,update: if request.auth!=null && (
+        (resource==null || (resource.data.keys().hasAny(['uid']) && mine(resource.data.uid)))
+        && request.resource.data.keys().hasOnly(['uid','name'])
+        && mine(request.resource.data.uid)
+        && getAfter(card(request.auth.uid)).data.code==c
+        && request.resource.data.name==getAfter(card(request.auth.uid)).data.name);
+    }
+    match /friendCodes/{retireCode} {
+      allow update: if mine(resource.data.uid) && request.resource.data=={'retired':true}
+        && (!existsAfter(card(request.auth.uid)) || getAfter(card(request.auth.uid)).data.code!=retireCode);
+    }
+    match /blocks/{u}/people/{v} {
+      allow read,delete: if mine(u);
+      allow create,update: if mine(u) && u!=v && request.resource.data.keys().hasOnly(['name'])
+        && validName(request.resource.data.name) && !existsAfter(pair(u,v)) && !existsAfter(pair(v,u));
+    }
+    function party(d){return mine(d.a)||mine(d.b);}
+    function mask(x){return x is int && x>=0 && x<=3;}
+    function invite(k,d){
+      return mine(d.a) && d.b is string && d.a!=d.b && k==d.a+'~'+d.b
+       && d.keys().hasOnly(['a','b','an','bn','code','sent','accepted','ma','mb','fa','fb'])
+       && d.sent==request.time && d.accepted==false && d.ma==0 && d.mb==0 && !d.fa && !d.fb
+       && d.code.matches('^[0-9]{12}$') && get(codePath(d.code)).data.uid==d.b
+       && get(card(d.b)).data.open && get(card(d.b)).data.code==d.code
+       && d.bn==get(card(d.b)).data.name && d.an==get(card(d.a)).data.name
+       && clearPair(d.a,d.b) && !existsAfter(pair(d.b,d.a));
+    }
+    function editPair(old,d){
+      let changed=d.diff(old).affectedKeys();
+      return party(old) && clearPair(old.a,old.b) && d.accepted==true
+        && mask(d.ma) && mask(d.mb) && d.fa is bool && d.fb is bool
+        && (old.accepted
+          ? ((mine(old.a) && changed.hasOnly(['ma','fa'])) || (mine(old.b) && changed.hasOnly(['mb','fb'])))
+          : (mine(old.b) && changed.hasOnly(['accepted','mb','fb'])
+             && request.time<old.sent+duration.value(7,'d')));
+    }
+    match /friendships/{k}{
+      allow read,delete: if request.auth!=null && party(resource.data);
+      allow create: if invite(k,request.resource.data);
+      allow update: if editPair(resource.data,request.resource.data);
+    }
+    function hasScope(u,v,part){
+      let direct=exists(pair(u,v));
+      let edge=direct?get(pair(u,v)).data:get(pair(v,u)).data;
+      let scope=direct?edge.ma:edge.mb;
+      return edge.accepted && (scope==3 || (part=='catalog'?scope==2:scope==1));
+    }
+    match /circleViews/{u}/parts/{part}{
+      allow get: if mine(u) || (request.auth!=null && part in ['catalog','wishes']
+        && clearPair(u,request.auth.uid) && hasScope(u,request.auth.uid,part));
+      allow delete: if mine(u);
+      allow create,update: if mine(u) && part in ['catalog','wishes']
+        && request.resource.data.keys().hasOnly(['values']) && request.resource.data.values is map;
+    }
+}
 }

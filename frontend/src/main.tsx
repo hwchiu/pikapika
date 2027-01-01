@@ -1,3 +1,4 @@
+import { useCircle, FriendPage } from "./social";
 import { uploadCover } from "./firebase";
 import React, { useState as state, useEffect, useRef, useMemo } from "react";
 import { createRoot } from "react-dom/client";
@@ -52,7 +53,7 @@ const fold = (s: string) =>
     .replaceAll("臺", "台")
     .replaceAll("皮卡丘", "pikachu")
     .replaceAll("ピカチュウ", "pikachu");
-const pages = ["圖鑑", "發售情報", "願望清單", "我的收藏"];
+const pages = ["圖鑑", "發售情報", "願望清單", "我的收藏", "好友圈"];
 function Admin({ run }: { run: (f: () => Promise<any>) => void }) {
   const [rows, R] = state<Row[]>([]),
     [runs, H] = state<Row[]>([]),
@@ -157,7 +158,7 @@ function App() {
   const { products, releases, records, items } = useData();
   const [user, U] = state<User | null>(null),
     [admin, A] = state(false),
-    [page, G] = state(0),
+    [page, G] = state(/^#(friends|invite=)/.test(location.hash) ? 4 : 0),
     [tab, T] = state(0),
     [query, Q] = state(""),
     [filters, F] = state<string[]>([]),
@@ -240,6 +241,20 @@ function App() {
       off.forEach((f) => f());
     };
   }, []);
+  const circle = useCircle(user?.uid);
+  const [inviteKey, K] = state(0);
+  useEffect(() => {
+    const change = () => {
+      if (location.hash.startsWith("#invite=")) {
+        G(4);
+        circle.back();
+        M("");
+        K((n) => n + 1);
+      }
+    };
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
+  }, []);
   const other = !page && tab === 4;
   useEffect(() => {
     if (other && !refs.length)
@@ -288,6 +303,9 @@ function App() {
     O(0);
   };
   const go = (p: number) => {
+    if (p !== 4 && /^#(friends|invite=)/.test(location.hash))
+      history.replaceState(null, "", location.pathname + location.search);
+    circle.back();
     G(p);
     T(0);
     reset();
@@ -385,15 +403,18 @@ function App() {
             <Brand />
           </button>
           <nav aria-label="主要選單">
-            {pages.map((v, i) => (
+            {[0, 1, 4, 2, 3].map((i) => (
               <button
-                key={v}
+                key={i}
                 aria-current={page === i ? "page" : undefined}
                 className={page === i ? "active" : ""}
                 onClick={() => go(i)}
               >
                 <TabIcon index={i} />
-                {v}
+                {pages[i]}
+                {i === 4 && circle.count > 0 && (
+                  <b className="friend-dot">{circle.count}</b>
+                )}
               </button>
             ))}
           </nav>
@@ -406,159 +427,183 @@ function App() {
         </div>
       </header>
       <main>
-        <section className="hero">
-          <img className="face" src={face} />
-          <h1>{page ? pages[page] : "皮卡丘圖鑑"}</h1>
-          <div id="stat">
-            {error ||
-              (!products.length
-                ? "載入圖鑑中…"
-                : "共 " +
-                  products.length.toLocaleString() +
-                  " 筆　/　已收藏 " +
-                  Object.values(records).filter((r) => r.status === 1).length +
-                  " 款")}
-          </div>
-          <label className="search">
-            ⌕
-            <input
-              type="search"
-              placeholder="搜尋名稱、地區、造型或條碼"
-              value={query}
-              onChange={(e) => {
-                Q(e.target.value);
-                O(0);
-              }}
+        {page === 4 ? (
+          user ? (
+            <FriendPage
+              key={user.uid + inviteKey}
+              social={circle}
+              products={products}
+              choose={M}
             />
-          </label>
-        </section>
-        <div className="tools">
-          <div className="tabs">
-            {(page === 0
-              ? ["全部", "已收藏", "未擁有", "待盤點", "補充型錄"]
-              : page === 1
-                ? ["近期公告", "待核實", "歷史紀錄"]
-                : []
-            ).map((t, i) => (
-              <button
-                key={t}
-                className={tab === i ? "active" : ""}
-                onClick={() => {
-                  if (other || i === 4) reset();
-                  T(i);
-                  O(0);
-                }}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-          <span className="count">{len} 筆結果</span>
-        </div>
-        <div className="pick">
-          {options.map((list, i) => (
-            <select
-              key={i}
-              aria-label={["主題", "年份", "地區", "品牌", "類型"][i]}
-              value={filters[i] || ""}
-              onChange={(e) => {
-                const a = filters.slice();
-                a[i] = e.target.value;
-                F(a);
-                O(0);
-              }}
-            >
-              <option value="">
-                {other
-                  ? "全部來源"
-                  : [
-                      "全部主題",
-                      "型錄年份",
-                      "全部地區",
-                      "全部品牌",
-                      "全部類型",
-                    ][i]}
-              </option>
-              {list.map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          ))}
-          <button onClick={reset}>清除條件</button>
-        </div>
-        <div id="grid">
-          {!user && (page > 1 || (!page && tab > 0 && tab < 4)) ? (
-            <div className="empty">
-              <button className="cta" onClick={() => M("login")}>
-                登入後查看個人收藏
-              </button>
-            </div>
-          ) : other ? (
-            supplemental.slice(start, start + limit).map((r) => (
-              <a
-                className="ref"
-                key={r[3]}
-                href={r[2]}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {r[0]} · {r[1]} ↗
-              </a>
-            ))
           ) : (
-            rows.slice(start, start + limit).map((p) => (
-              <article key={p.id} className="card">
-                <button className="open" onClick={() => M(p.id)}>
-                  <img
-                    className="pic"
-                    loading="lazy"
-                    src={pic(p)}
-                    alt={p.name}
-                  />
-                  <span className="sub">
-                    {page === 1
-                      ? date(sales.get(p.id)?.date || p.date)
-                      : p.year}{" "}
-                    · {p.country} · {p.brand}
-                  </span>
-                  <span className="name">{p.name}</span>
-                  <span className="labels">
-                    {p.tags.slice(0, 2).map((t) => (
-                      <span key={t} className="tag">
-                        {t}
-                      </span>
-                    ))}
-                  </span>
-                </button>
-                {p.size === "吊飾" && <span className="badge">吊飾</span>}
-                {buttons(p)}
-              </article>
-            ))
-          )}
-          {!len && <div className="empty">目前沒有符合條件的資料</div>}
-        </div>
-        {last > 0 && (
-          <div className="pager">
-            {[-1, 0, 1].map((n) =>
-              n ? (
-                <button
-                  key={n}
-                  className="pill"
-                  disabled={start / limit + n < 0 || start / limit + n > last}
-                  onClick={() => {
-                    O(start / limit + n);
-                    document.querySelector(".tools")?.scrollIntoView();
+            <section className="pc">
+              <h1>好友圈</h1>
+              <p>與親友分享願望清單和圖鑑。登入後即可確認邀請。</p>
+              <button className="yes" onClick={() => M("login")}>
+                登入或註冊
+              </button>
+            </section>
+          )
+        ) : (
+          <>
+            <section className="hero">
+              <img className="face" src={face} />
+              <h1>{page ? pages[page] : "皮卡丘圖鑑"}</h1>
+              <div id="stat">
+                {error ||
+                  (!products.length
+                    ? "載入圖鑑中…"
+                    : "共 " +
+                      products.length.toLocaleString() +
+                      " 筆　/　已收藏 " +
+                      Object.values(records).filter((r) => r.status === 1)
+                        .length +
+                      " 款")}
+              </div>
+              <label className="search">
+                ⌕
+                <input
+                  type="search"
+                  placeholder="搜尋名稱、地區、造型或條碼"
+                  value={query}
+                  onChange={(e) => {
+                    Q(e.target.value);
+                    O(0);
+                  }}
+                />
+              </label>
+            </section>
+            <div className="tools">
+              <div className="tabs">
+                {(page === 0
+                  ? ["全部", "已收藏", "未擁有", "待盤點", "補充型錄"]
+                  : page === 1
+                    ? ["近期公告", "待核實", "歷史紀錄"]
+                    : []
+                ).map((t, i) => (
+                  <button
+                    key={t}
+                    className={tab === i ? "active" : ""}
+                    onClick={() => {
+                      if (other || i === 4) reset();
+                      T(i);
+                      O(0);
+                    }}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+              <span className="count">{len} 筆結果</span>
+            </div>
+            <div className="pick">
+              {options.map((list, i) => (
+                <select
+                  key={i}
+                  aria-label={["主題", "年份", "地區", "品牌", "類型"][i]}
+                  value={filters[i] || ""}
+                  onChange={(e) => {
+                    const a = filters.slice();
+                    a[i] = e.target.value;
+                    F(a);
+                    O(0);
                   }}
                 >
-                  {n < 0 ? "上一頁" : "下一頁"}
-                </button>
+                  <option value="">
+                    {other
+                      ? "全部來源"
+                      : [
+                          "全部主題",
+                          "型錄年份",
+                          "全部地區",
+                          "全部品牌",
+                          "全部類型",
+                        ][i]}
+                  </option>
+                  {list.map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              ))}
+              <button onClick={reset}>清除條件</button>
+            </div>
+            <div id="grid">
+              {!user && (page > 1 || (!page && tab > 0 && tab < 4)) ? (
+                <div className="empty">
+                  <button className="cta" onClick={() => M("login")}>
+                    登入後查看個人收藏
+                  </button>
+                </div>
+              ) : other ? (
+                supplemental.slice(start, start + limit).map((r) => (
+                  <a
+                    className="ref"
+                    key={r[3]}
+                    href={r[2]}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {r[0]} · {r[1]} ↗
+                  </a>
+                ))
               ) : (
-                <span key={n}>
-                  {start / limit + 1} / {last + 1}
-                </span>
-              ),
+                rows.slice(start, start + limit).map((p) => (
+                  <article key={p.id} className="card">
+                    <button className="open" onClick={() => M(p.id)}>
+                      <img
+                        className="pic"
+                        loading="lazy"
+                        src={pic(p)}
+                        alt={p.name}
+                      />
+                      <span className="sub">
+                        {page === 1
+                          ? date(sales.get(p.id)?.date || p.date)
+                          : p.year}{" "}
+                        · {p.country} · {p.brand}
+                      </span>
+                      <span className="name">{p.name}</span>
+                      <span className="labels">
+                        {p.tags.slice(0, 2).map((t) => (
+                          <span key={t} className="tag">
+                            {t}
+                          </span>
+                        ))}
+                      </span>
+                    </button>
+                    {p.size === "吊飾" && <span className="badge">吊飾</span>}
+                    {buttons(p)}
+                  </article>
+                ))
+              )}
+              {!len && <div className="empty">目前沒有符合條件的資料</div>}
+            </div>
+            {last > 0 && (
+              <div className="pager">
+                {[-1, 0, 1].map((n) =>
+                  n ? (
+                    <button
+                      key={n}
+                      className="pill"
+                      disabled={
+                        start / limit + n < 0 || start / limit + n > last
+                      }
+                      onClick={() => {
+                        O(start / limit + n);
+                        document.querySelector(".tools")?.scrollIntoView();
+                      }}
+                    >
+                      {n < 0 ? "上一頁" : "下一頁"}
+                    </button>
+                  ) : (
+                    <span key={n}>
+                      {start / limit + 1} / {last + 1}
+                    </span>
+                  ),
+                )}
+              </div>
             )}
-          </div>
+          </>
         )}
         <footer>
           PIKADEX 025 · 非官方收藏圖鑑 ·{" "}
@@ -626,6 +671,16 @@ function App() {
               busy={busy}
               message={message}
             >
+              {circle.following.length > 0 && (
+                <section className="pc">
+                  <h2>好友圈</h2>
+                  {circle.following.map((p) => (
+                    <p key={p.uid}>
+                      <strong>{p.name}</strong>　{circle.status(p, current.id)}
+                    </p>
+                  ))}
+                </section>
+              )}
               {admin && !spark && (
                 <details>
                   <summary>管理商品及發售</summary>

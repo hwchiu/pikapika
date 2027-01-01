@@ -1,3 +1,4 @@
+import {eraseCircle} from "./social";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { db, auth, bucket, id, check, publish } from "./db";
@@ -19,6 +20,7 @@ export const account = onCall(
       if (Date.now() / 1000 - req.auth.token.auth_time > 300)
         throw new HttpsError("failed-precondition", "請重新登入後刪除");
       await user.set({ deleting: true }, { merge: true });
+      await eraseCircle(uid);
       await bucket().deleteFiles({ prefix: "users/" + uid + "/" });
       await db.recursiveDelete(user);
       await auth.deleteUser(uid);

@@ -166,6 +166,30 @@ async function sparkAccount(d: Record<string, any>) {
     const token = await user.getIdTokenResult();
     if (Date.now() / 1000 - Date.parse(token.authTime) / 1000 > 300)
       throw Error("請重新登入後刪除");
+    await runTransaction(db, async (tx) => {
+      const ref = doc(db, "collectors", uid),
+        current = await tx.get(ref);
+      if (current.exists()) {
+        tx.set(doc(db, "friendCodes", current.get("code")), { retired: true });
+        tx.delete(ref);
+      }
+    });
+    for (const source of [
+      query(collection(db, "friendships"), where("a", "==", uid)),
+      query(collection(db, "friendships"), where("b", "==", uid)),
+      collection(db, "blocks", uid, "people"),
+    ]) {
+      const rows = await getDocs(source);
+      for (let i = 0; i < rows.size; i += 400) {
+        const batch = writeBatch(db);
+        for (const d of rows.docs.slice(i, i + 400)) batch.delete(d.ref);
+        await batch.commit();
+      }
+    }
+    await writeBatch(db)
+      .delete(doc(db, "circleViews", uid, "parts", "catalog"))
+      .delete(doc(db, "circleViews", uid, "parts", "wishes"))
+      .commit();
     for (const sub of ["collections", "items", "wishlist", "imports"]) {
       const snap = await getDocs(collection(db, "users", uid, sub));
       for (let i = 0; i < snap.docs.length; i += 400) {
@@ -190,9 +214,7 @@ async function sparkAccount(d: Record<string, any>) {
   }
   return { data: await sparkMutate(uid, d) };
 }
-export const account = spark
-  ? sparkAccount
-  : httpsCallable(fn!, "account");
+export const account = spark ? sparkAccount : httpsCallable(fn!, "account");
 export const manage = spark
   ? async (_d: any) => {
       throw Error("純免費版（Spark）不支援雲端管理後台與自動排程");
