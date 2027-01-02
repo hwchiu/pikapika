@@ -82,6 +82,20 @@ module.exports = async function friends(browser, a) {
     .first()
     .waitFor();
   await shut(a);
+  // A plush grant must never grant access to pins.
+  await shut(b);
+  for (const page of [a, b]) {
+    await click(page, "徽章");
+    await section(page, 1);
+    await page.getByText("對方分享 · 尚未分享").first().waitFor();
+  }
+  await a.locator("button.member").first().click();
+  await a.locator(".hub .switch").nth(1).click();
+  await b.getByText("對方分享 · 願望清單").first().waitFor();
+  await a.locator(".hub .switch").nth(1).click();
+  await b.getByText("對方分享 · 尚未分享").first().waitFor();
+  await shut(a);
+  await click(a, "娃娃");
   await b.close();
   await a.locator("nav button").nth(4).click();
   console.log(

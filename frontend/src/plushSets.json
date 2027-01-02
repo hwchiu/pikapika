@@ -1,0 +1,22 @@
+[
+  {
+    "id": "kyoto-tea",
+    "name": "京都茶會",
+    "members": ["9b089d52", "21ad660d", "f58d7e3d", "6c963a21"]
+  },
+  {
+    "id": "airport",
+    "name": "機場造型",
+    "members": ["bde4e5ca", "99e93f66", "bc4ebebb", "4fe30e62"]
+  },
+  {
+    "id": "poncho",
+    "name": "變裝斗篷",
+    "members": ["deedd164", "7357104c", "7017702c", "4271744e"]
+  },
+  {
+    "id": "christmas",
+    "name": "聖誕準備中",
+    "members": ["4d79043d", "8d074d06", "56486726", "4bcca7c6"]
+  }
+]

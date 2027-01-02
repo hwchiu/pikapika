@@ -200,10 +200,20 @@ async function sparkAccount(d: Record<string, any>) {
       }
     }
     await writeBatch(db)
+      .delete(doc(db, "circleViews", uid, "parts", "pinCatalog"))
+      .delete(doc(db, "circleViews", uid, "parts", "pinWishes"))
       .delete(doc(db, "circleViews", uid, "parts", "catalog"))
       .delete(doc(db, "circleViews", uid, "parts", "wishes"))
       .commit();
-    for (const sub of ["collections", "items", "wishlist", "imports"]) {
+    for (const sub of [
+      "collections",
+      "items",
+      "wishlist",
+      "imports",
+      "pinCollection",
+      "visits",
+      "showcases",
+    ]) {
       const snap = await getDocs(collection(db, "users", uid, sub));
       for (let i = 0; i < snap.docs.length; i += 400) {
         const batch = writeBatch(db);

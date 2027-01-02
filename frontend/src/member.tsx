@@ -298,6 +298,9 @@ export function Profile({
           </button>
         )}
         <h2>{screen}</h2>
+        {screen === "匯入收藏" && (
+          <p>只合併娃娃狀態與願望。徽章、展示設定和到訪紀錄僅供匯出。</p>
+        )}
       </div>
       <fieldset disabled={busy} key={screen}>
         {root ? (

@@ -20,6 +20,7 @@ export type Deal = {
 };
 type Props = {
   initial?: number;
+  preview?: Record<string, any>;
   m: Model;
   items: Item[];
   photo: (x: any) => string;
@@ -94,6 +95,7 @@ function load(k: string): Pref {
 }
 export function Hub({
   initial = 0,
+  preview,
   m,
   items,
   photo,
@@ -708,7 +710,10 @@ export function Hub({
                   onChange={() => act("follow", person)}
                 />
               </label>
-              <h3>我分享給 {person.name} 的內容</h3>
+              <h3>
+                我分享給 {person.name} 的內容 ·{" "}
+                {items[0]?.id.startsWith("jp-") ? "徽章" : "娃娃"}
+              </h3>
               {["願望清單", "圖鑑狀態"].map((t, i) => (
                 <label className="member" key={t}>
                   <span>{t}</span>
@@ -723,6 +728,36 @@ export function Hub({
                   />
                 </label>
               ))}
+              {preview && (
+                <details>
+                  <summary>預覽對方看到的內容</summary>
+                  {["願望清單", "收藏圖鑑"].map((t, i) => (
+                    <div key={t}>
+                      <b>{t}</b>
+                      <p>
+                        {(person.mask || 0) & (i + 1)
+                          ? items
+                              .filter((x) =>
+                                i
+                                  ? [1, 2].includes(preview[x.id]?.status)
+                                  : preview[x.id]?.like,
+                              )
+                              .map(
+                                (x) =>
+                                  x.name +
+                                  (i
+                                    ? preview[x.id].status === 1
+                                      ? "（已收藏）"
+                                      : "（未擁有）"
+                                    : ""),
+                              )
+                              .join("、") || "尚無紀錄"
+                          : "未分享"}
+                      </p>
+                    </div>
+                  ))}
+                </details>
+              )}
               <p>變更立即生效。照片、價格、數量與備註保持私人。</p>
               <div className="between">
                 {["解除好友", "封鎖"].map((x, i) => (

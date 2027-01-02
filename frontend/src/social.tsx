@@ -31,14 +31,6 @@ function project(snap: QuerySnapshot) {
 
   return { catalog, wishes };
 }
-function writeParts(
-  batch: WriteBatch,
-  uid: string,
-  parts: ReturnType<typeof project>,
-) {
-  for (const [key, values] of Object.entries(parts))
-    batch.set(doc(db, "circleViews", uid, "parts", key), { values });
-}
 const week = 604800000;
 type Parts = Record<string, Record<string, number | true>>;
 function makeCode() {
@@ -46,7 +38,15 @@ function makeCode() {
     String(x % 10000).padStart(4, "0"),
   ).join("");
 }
-export function useCircle(uid = "") {
+export function useCircle(uid = "", pins = false) {
+  const prefix = pins ? "p" : "m",
+    source = pins ? "pinCollection" : "collections";
+  const paths = pins ? ["pinWishes", "pinCatalog"] : ["wishes", "catalog"];
+  const publish = (batch: WriteBatch, snap: QuerySnapshot) => {
+    const { catalog, wishes } = project(snap);
+    for (const [i, values] of [wishes, catalog].entries())
+      batch.set(doc(db, "circleViews", uid, "parts", paths[i]), { values });
+  };
   const [owner, O] = useState(""),
     [card, C] = useState<Card>(),
     [groups, G] = useState<Record<string, Person[]>>({}),
@@ -54,7 +54,7 @@ export function useCircle(uid = "") {
     [error, E] = useState(""),
     [selected, V] = useState("");
   useEffect(() => {
-    O(uid);
+    O(uid + prefix);
     C(undefined);
     G({});
     P({});
@@ -116,8 +116,8 @@ export function useCircle(uid = "") {
                 orders: r.orders,
                 name: r[peer + "n"],
                 kind: r.accepted ? "friend" : side === "a" ? "out" : "in",
-                mask: r["m" + side],
-                access: r["m" + peer],
+                mask: r[prefix + side] || 0,
+                access: r[prefix + peer] || 0,
                 follow: r["f" + side],
                 expires,
               });
@@ -140,14 +140,14 @@ export function useCircle(uid = "") {
       );
     }
     return () => stops.forEach((f) => f());
-  }, [uid]);
-  const people = owner === uid ? Object.values(groups).flat() : [];
+  }, [uid, pins]);
+  const people = owner === uid + prefix ? Object.values(groups).flat() : [];
   const sharing = people.some((p) => p.mask);
   useEffect(() => {
     if (!sharing || !uid) return;
     let prev = "";
     return onSnapshot(
-      collection(db, "users", uid, "collections"),
+      collection(db, "users", uid, source),
       { includeMetadataChanges: true },
       (snap) => {
         if (
@@ -161,7 +161,7 @@ export function useCircle(uid = "") {
         if (hash === prev) return;
         prev = hash;
         const batch = writeBatch(db);
-        writeParts(batch, uid, { catalog, wishes });
+        publish(batch, snap);
         batch.commit().catch(() => {
           prev = "";
           E("分享資料同步失敗，請重新整理。");
@@ -169,10 +169,10 @@ export function useCircle(uid = "") {
       },
       () => E("無法讀取自己的收藏。"),
     );
-  }, [uid, sharing]);
+  }, [uid, sharing, pins]);
   const wanted = people
     .flatMap((p) =>
-      ["wishes", "catalog"]
+      paths
         .filter((_, i) => p.kind === "friend" && (p.access || 0) & (i + 1))
         .map((part) => p.uid + "/" + part),
     )
@@ -201,7 +201,7 @@ export function useCircle(uid = "") {
     return () => stops.forEach((f) => f());
   }, [uid, key]);
   const model: Model = {
-    card: owner === uid ? card : undefined,
+    card: owner === uid + prefix ? card : undefined,
     error,
     people,
     view: (p) => V(p.uid),
@@ -251,11 +251,11 @@ export function useCircle(uid = "") {
           // Publish a fresh snapshot in the same commit as a new grant.
           if (Number(value) & ~(p.mask || 0)) {
             const snap = await getDocsFromServer(
-              collection(db, "users", uid, "collections"),
+              collection(db, "users", uid, source),
             );
-            writeParts(batch, uid, project(snap));
+            publish(batch, snap);
           }
-          batch.update(ref, { ["m" + side]: value });
+          batch.update(ref, { [prefix + side]: value });
         }
         if (op === "follow") batch.update(ref, { ["f" + side]: !p.follow });
         if (op === "delete" || op === "block") batch.delete(ref);
@@ -266,9 +266,7 @@ export function useCircle(uid = "") {
     },
   };
   const values = (p: Person, n: number) =>
-    (p.access || 0) & n
-      ? parts[p.uid + (n === 1 ? "/wishes" : "/catalog")]
-      : undefined;
+    (p.access || 0) & n ? parts[p.uid + "/" + paths[n - 1]] : undefined;
   const status = (p: Person, id: string) => {
     const w = values(p, 1),
       c = values(p, 2);
@@ -314,22 +312,26 @@ async function expire(p: Person) {
 type Social = ReturnType<typeof useCircle>;
 export function FriendPage({
   social: s,
+  personalRecords,
   products,
   choose,
 }: {
   social: Social;
+  personalRecords: Record<string, any>;
   products: Product[];
   choose: (id: string) => void;
 }) {
   const owner = auth.currentUser?.uid || "";
   const side = (p: Person) => (p.id?.startsWith(owner + "~") ? "a" : "b");
   const deals: Deal[] = s.model.people.flatMap((p) =>
-    Object.entries(p.orders || {}).map(([k, step]) => ({
-      uid: p.uid,
-      pid: k.slice(2),
-      incoming: k[0] !== side(p),
-      step,
-    })),
+    Object.entries(p.orders || {})
+      .filter(([k]) => products.some((x) => x.id === k.slice(2)))
+      .map(([k, step]) => ({
+        uid: p.uid,
+        pid: k.slice(2),
+        incoming: k[0] !== side(p),
+        step,
+      })),
   );
   async function update(d: Deal, next: number) {
     const p = s.model.people.find(
@@ -348,6 +350,7 @@ export function FriendPage({
   return (
     <Hub
       m={s.model}
+      preview={personalRecords}
       owner={owner}
       items={products}
       photo={pic}

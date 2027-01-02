@@ -81,6 +81,7 @@ async function smoke() {
     await card.locator(".heart:not(.liked)").waitFor();
     await page.reload();
     await page.getByText("我的收藏", { exact: true }).click();
+    await page.getByRole("button", { name: "全部收藏", exact: true }).click();
     await page.locator("article .owned").waitFor();
     assert.equal(await page.locator("article").count(), 1);
     console.log(
