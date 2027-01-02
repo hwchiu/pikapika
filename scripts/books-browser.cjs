@@ -72,7 +72,7 @@ const { chromium } = require("playwright-core"),
     await l("input[type=email]").fill("tester" + Date.now() + "@example.org");
     await l("input[type=password]").fill("local-test-1234");
     await l("form .cta").click();
-    await l(".add.owned").waitFor();
+    await l(".add.owned").waitFor({ timeout: 30000 });
     await click("徽章");
     assert.equal(await q.inputValue(), "東京灣 2024");
     await q.fill("");
@@ -98,9 +98,11 @@ const { chromium } = require("playwright-core"),
     await l(".bookMap article").getByText("橫濱").waitFor();
     await click("娃娃");
     await p.getByText(/已收藏 1 款.*共 1 隻/).waitFor();
-    await click("編輯代表作");
-    await l(".pickerBook button").first().click();
-    await l("#toast").waitFor({ state: "hidden" });
+    await l(".stage button").click();
+    await p.getByText(/目前只有這一款/).waitFor();
+    await click("查看這款 ›");
+    await l("dialog.product").waitFor();
+    await click("關閉");
     await click("完成");
     await click("我的成就");
     await l(".pickerBook button").first().click();
@@ -109,6 +111,67 @@ const { chromium } = require("playwright-core"),
     await click("我的收藏");
     await click("我的成就");
     await l(".pickerBook").getByText("#1").waitFor();
+    await click("圖鑑");
+    await q.fill("");
+    for (let i = 0; i < 3; i++) {
+      await l(".add:not(.owned)").nth(i).click();
+      await l(".add.owned").nth(i).waitFor({ state: "attached" });
+      await l(".add:not(.owned):enabled").first().waitFor();
+      if (!i) {
+        await click("我的收藏");
+        await l(".stage button").nth(1).click();
+        await click("完成");
+        await click("圖鑑");
+      }
+    }
+    await click("我的收藏");
+    const stage = l(".stage button"),
+      images = () =>
+        l(".stage img").evaluateAll((els) => els.map((e) => e.src));
+    await stage.nth(2).waitFor();
+    const initial = await images();
+    for (const width of [320, 390, 768, 1280]) {
+      await p.setViewportSize({ width, height: 844 });
+      for (const i of [0, 1, 2]) {
+        await stage.nth(i).click();
+        assert.equal(await stage.nth(i).getAttribute("aria-pressed"), "true");
+        assert.equal(await l("dialog[open]").count(), 0);
+        assert.ok(
+          await p.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        );
+      }
+    }
+    await p.setViewportSize({ width: 390, height: 844 });
+    if (process.env.UI_SHOTS)
+      await p.screenshot({ path: process.env.UI_SHOTS + "/cover.png" });
+    await l(".coverPicker input").fill("4521329269948");
+    assert.equal(await l(".coverPicker .pickerBook button").count(), 1);
+    await l(".coverPicker input").fill("");
+    await l(".coverPicker button").filter({ hasText: "左側 · 互換" }).click();
+    await p.waitForFunction(
+      (src) => document.querySelector(".stage img").src === src,
+      initial[2],
+    );
+    assert.deepEqual(await images(), [initial[2], initial[1], initial[0]]);
+    await stage.nth(1).click();
+    const choice = l(
+      ".coverPicker .pickerBook button:not(:has(small))",
+    ).first();
+    const replacement = await choice.locator("img").evaluate((e) => e.src);
+    await choice.click();
+    await p.waitForFunction(
+      (src) => document.querySelectorAll(".stage img")[1].src === src,
+      replacement,
+    );
+    await click("完成");
+    await p.reload();
+    await click("我的收藏");
+    await stage.nth(2).waitFor();
+    assert.deepEqual(await images(), [initial[2], replacement, initial[0]]);
+    await click("編輯代表作");
+    assert.equal(await stage.nth(1).getAttribute("aria-pressed"), "true");
     assert.deepEqual(errors, []);
     console.log(
       "PASS dual catalog: responsive header, independent filters, page and query, login, transaction, visits, map, cover and ranks",

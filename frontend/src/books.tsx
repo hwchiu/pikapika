@@ -2,6 +2,7 @@ import { useState } from "react";
 import { doc, runTransaction, setDoc, deleteDoc } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import type { Product, Row } from "./main";
+import { fold } from "./Filters";
 import { pic } from "./panels";
 import data from "./pins.json";
 import "./books.css";
@@ -278,6 +279,7 @@ type Props = {
   open: (id: string) => void;
   act: Action;
   badges: boolean;
+  busy: boolean;
   buttons: (p: Product) => React.ReactNode;
 };
 export function Shelf({
@@ -289,6 +291,7 @@ export function Shelf({
   open,
   act,
   badges,
+  busy,
   buttons,
 }: Props) {
   const [mode, change] = useState(""),
@@ -477,6 +480,18 @@ export function Shelf({
         <p>名錄持續整理中 · 到訪與收藏分開記錄</p>
       </section>
     );
+  const editing = mode === "cover" && cover.length > 0;
+  const target = Math.min(slot, cover.length - 1);
+  const position = (i: number) =>
+    cover.length === 1 ? "主角" : ["左側", "主角", "右側"][i];
+  function chooseCover(id: string) {
+    if (!editing || busy || !ownedIds.has(id) || cover[target] === id) return;
+    const next = [...cover],
+      from = cover.indexOf(id);
+    if (from >= 0) next[from] = cover[target];
+    next[target] = id;
+    act("plush", "display", { cover: next });
+  }
   const dated = items
     .filter((x) => x.acquired && ownedIds.has(x.productId))
     .sort((a, b) => String(a.acquired).localeCompare(b.acquired));
@@ -498,29 +513,68 @@ export function Shelf({
             已收藏 {own.length} 款 · 共 {qty} 隻
           </p>
           {own.length > 0 && (
-            <button onClick={() => toggle("cover")}>
-              {mode === "cover" ? "完成" : "編輯代表作"}
+            <button
+              disabled={busy}
+              onClick={() => {
+                select(1);
+                toggle("cover");
+              }}
+            >
+              {editing ? "完成" : "編輯代表作"}
             </button>
           )}
         </div>
-        <div className="stage">{cover.map(gallery)}</div>
-      </div>
-      {mode === "cover" && (
-        <>
-          <p>先選封面位置，再選一隻收藏。</p>
-          <div className="bookActions">
-            {cover.map((id, i) => (
+        <div className="stage" role="group" aria-label="代表作展示台">
+          {cover.map((id, i) => {
+            const doll = find(id)!;
+            const active = editing && target === i;
+            return (
               <button
-                key={id}
-                className="pill"
-                aria-pressed={i === Math.min(slot, cover.length - 1)}
-                onClick={() => select(i)}
+                key={i}
+                disabled={busy}
+                aria-label={"更換" + position(i) + "代表作，" + doll.name}
+                aria-pressed={active}
+                onClick={() => {
+                  select(i);
+                  change("cover");
+                }}
               >
-                {cover.length === 1 ? "主角" : ["左側", "主角", "右側"][i]}
+                <img src={pic(doll)} alt={doll.name} />
+                <span className="stageMark" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path
+                      d={
+                        active
+                          ? "M5 12l4 4L19 6"
+                          : "M4 16L16 4l4 4L8 20H4zM13 7l4 4"
+                      }
+                    />
+                  </svg>
+                </span>
               </button>
-            ))}
-          </div>
-        </>
+            );
+          })}
+        </div>
+      </div>
+      {editing && (
+        <CoverPicker
+          own={own}
+          cover={cover}
+          target={target}
+          position={position}
+          disabled={busy}
+          choose={chooseCover}
+          open={open}
+        />
       )}
       <div className="bookActions">
         <h3>我的收藏冊</h3>
@@ -559,37 +613,22 @@ export function Shelf({
           <p>按順序選擇，再點一次移除。</p>
         </>
       )}
-      {mode && (
+      {mode === "rank" && (
         <div className="pickerBook">
           {[...new Set([...rank, ...own.map((x) => x.id)])].map((id) => (
             <button
               key={id}
-              disabled={
-                mode === "rank" && rank.length >= 10 && !rank.includes(id)
-              }
+              disabled={busy || (rank.length >= 10 && !rank.includes(id))}
               onClick={() => {
-                const i = Math.min(slot, cover.length - 1),
-                  j = cover.indexOf(id),
-                  next = [...cover];
-                if (j >= 0) next[j] = cover[i];
-                next[i] = id;
-                act(
-                  "plush",
-                  "display",
-                  mode === "rank"
-                    ? {
-                        rank: rank.includes(id)
-                          ? rank.filter((x) => x !== id)
-                          : [...rank, id],
-                      }
-                    : { cover: next },
-                );
+                act("plush", "display", {
+                  rank: rank.includes(id)
+                    ? rank.filter((x) => x !== id)
+                    : [...rank, id],
+                });
               }}
             >
               <img src={pic(find(id)!)} alt={find(id)!.name} />
-              {mode === "rank" &&
-                rank.includes(id) &&
-                "#" + (rank.indexOf(id) + 1)}
+              {rank.includes(id) && "#" + (rank.indexOf(id) + 1)}
             </button>
           ))}
         </div>
@@ -640,6 +679,82 @@ export function Shelf({
         </div>
       )}
       <p>主題選輯僅統計所列款式。</p>
+    </section>
+  );
+}
+
+function CoverPicker({
+  own,
+  cover,
+  target,
+  position,
+  disabled,
+  choose,
+  open,
+}: {
+  own: Product[];
+  cover: string[];
+  target: number;
+  position: (i: number) => string;
+  disabled: boolean;
+  choose: (id: string) => void;
+  open: (id: string) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const words = fold(query.trim()).split(/\s+/);
+  const matches = own.filter((p) => {
+    const name = fold(
+      [p.name, p.title, p.year, ...p.tags, ...p.barcode].join(" "),
+    );
+    return words.every((word) => name.includes(word));
+  });
+  return (
+    <section className="coverPicker" aria-label="挑選代表作">
+      <div className="coverHeading">
+        <strong aria-live="polite">更換{position(target)}代表作</strong>
+        <button onClick={() => open(cover[target])}>查看這款 ›</button>
+      </div>
+      {own.length === 1 ? (
+        <p>目前只有這一款，收藏更多娃娃後就能替換。</p>
+      ) : (
+        <>
+          <p>點上方娃娃切換位置，選到已展示的款式會互換。</p>
+          {own.length > 3 && (
+            <input
+              type="search"
+              aria-label="搜尋可展示的娃娃"
+              placeholder="搜尋收藏名稱、年份或條碼"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          )}
+          <div className="pickerBook" key={query}>
+            {matches.map((p) => {
+              const from = cover.indexOf(p.id),
+                here = from === target;
+              return (
+                <button
+                  key={p.id}
+                  disabled={disabled || here}
+                  aria-pressed={here}
+                  onClick={() => choose(p.id)}
+                >
+                  <img loading="lazy" src={pic(p)} alt="" />
+                  <span>{p.name}</span>
+                  {from >= 0 && (
+                    <small>
+                      {here ? "目前展示" : position(from) + " · 互換"}
+                    </small>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          {!matches.length && (
+            <p role="status">沒有符合的收藏，試試其他關鍵字。</p>
+          )}
+        </>
+      )}
     </section>
   );
 }
