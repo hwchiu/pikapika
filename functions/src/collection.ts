@@ -78,7 +78,20 @@ export async function mutate(uid: string, d: any) {
       }
       if (d.op === "import" && d.like === true) like = true;
     }
-    const entry = { productId: pid, status, quantity, like, updatedAt: now };
+    // Preserve the first encounter even when quantity drops to zero.
+    // Legacy owners have no reliable acquisition date.
+    const prior = c.data() || {};
+    const firstOwnedAt =
+      prior.firstOwnedAt ??
+      (prior.status === 1 ? 0 : status === 1 ? now : undefined);
+    const entry = {
+      productId: pid,
+      status,
+      quantity,
+      like,
+      updatedAt: now,
+      ...(firstOwnedAt === undefined ? {} : { firstOwnedAt }),
+    };
     t.set(ref, entry);
     const wish = user.collection("wishlist").doc(pid);
     if (like) t.set(wish, { productId: pid });

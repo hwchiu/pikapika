@@ -145,7 +145,20 @@ async function sparkMutate(uid: string, d: Record<string, any>) {
       }
       if (d.op === "import" && d.like === true) like = true;
     }
-    const entry = { productId: pid, status, quantity, like, updatedAt: now };
+    // Preserve the first encounter even when quantity drops to zero.
+    // Legacy owners have no reliable acquisition date.
+    const prior = cur;
+    const firstOwnedAt =
+      prior.firstOwnedAt ??
+      (prior.status === 1 ? 0 : status === 1 ? now : undefined);
+    const entry = {
+      productId: pid,
+      status,
+      quantity,
+      like,
+      updatedAt: now,
+      ...(firstOwnedAt === undefined ? {} : { firstOwnedAt }),
+    };
     t.set(colRef, entry);
     if (like) t.set(wishRef, { productId: pid });
     else t.delete(wishRef);

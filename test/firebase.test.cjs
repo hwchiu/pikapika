@@ -77,6 +77,12 @@ test("Authentication, collection ownership, duplicate imports, item and image is
   await a.call(req);
   await a.call(req);
   assert.equal((await getDoc(doc(a.store, path))).data().quantity, 1);
+  const first = (await getDoc(doc(a.store, path))).data().firstOwnedAt;
+  assert.ok(first > 0);
+  for (const status of [0, 1]) {
+    const changed = await a.call({ op: "status", productId: pid, status });
+    assert.equal(changed.firstOwnedAt, first);
+  }
   await assert.rejects(getDoc(doc(b.store, path)), /permission/i);
   await assert.rejects(
     setDoc(doc(a.store, path), { quantity: 99 }),
