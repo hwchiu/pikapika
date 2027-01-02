@@ -30,6 +30,7 @@ import { Brand, TabIcon } from "./brand";
 import { Login, Profile } from "./member";
 import { Modal, Detail, date, pic } from "./panels";
 import "./panels.css";
+import { pinImageFallback } from "./books";
 import { Discover, matches, fold, type Filters } from "./Filters";
 import "./catalog.css";
 import "./books.css";
@@ -387,7 +388,7 @@ function App() {
             p.series,
             ...p.tags,
             ...p.barcode,
-            "pikachu",
+            p.pin ? p.pin.note : "pikachu",
           ].join(" "),
         ),
       })),
@@ -616,7 +617,7 @@ function App() {
           if (!user) M("login");
         }}
       />
-      <main hidden={travel}>
+      <main hidden={travel} onErrorCapture={pinImageFallback}>
         {page === 4 && <div className="circleBook">分享分冊 {selector}</div>}
         {page === 4 ? (
           user ? (

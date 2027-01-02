@@ -37,11 +37,30 @@ const { chromium } = require("playwright-core"),
     await click("下一頁");
     let prev = await l(".open").first().innerText();
     await click("徽章");
-    assert.equal(await l("article").count(), 9);
+    assert.equal(await l("article").count(), 36);
     await click("明文限定");
     assert.equal(await l("article").count(), 5);
     await click("全部");
+    await q.fill("廣島");
+    assert.equal(await l("article").count(), 1);
+    await l(".open").first().click();
+    await click("2025 背卡");
+    assert.equal(
+      await p
+        .getByRole("button", { name: "2025 背卡" })
+        .getAttribute("aria-pressed"),
+      "true",
+    );
+    if (process.env.PIN_ARCHIVE_TEST) {
+      await l(".pinDetail img").evaluate((img) => img.decode());
+      assert.match(await l(".pinDetail img").getAttribute("src"), /2025/);
+    }
+    await click("關閉");
+    await q.fill("臺北 快龍");
+    assert.equal(await l("article").count(), 1);
     await q.fill("東京灣");
+    assert.equal(await l("article").count(), 2);
+    await q.fill("東京灣 2024");
     assert.equal(await l("article").count(), 1);
     await click("娃娃");
     assert.equal(await q.inputValue(), "Pokétabi");
@@ -55,7 +74,7 @@ const { chromium } = require("playwright-core"),
     await l("form .cta").click();
     await l(".add.owned").waitFor();
     await click("徽章");
-    assert.equal(await q.inputValue(), "東京灣");
+    assert.equal(await q.inputValue(), "東京灣 2024");
     await q.fill("");
     await l(".add").first().click();
     await l(".add.owned").click();
@@ -71,6 +90,8 @@ const { chromium } = require("playwright-core"),
     await click("我的收藏");
     await p.getByText(/收藏 1 店.*1 款.*2 枚/).waitFor();
     await click("地圖");
+    await click("台北");
+    await l(".bookMap article").getByText("台北").waitFor();
     await click("橫濱");
     await l(".bookMap article").getByText("橫濱").waitFor();
     await click("娃娃");
