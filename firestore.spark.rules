@@ -16,7 +16,9 @@ service cloud.firestore {
       match /collections/{pid} {
         allow read, delete: if owner(uid);
         allow create, update: if owner(uid)
-          && request.resource.data.keys().hasOnly(['productId', 'status', 'quantity', 'like', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['productId', 'status', 'quantity', 'like', 'updatedAt', 'firstOwnedAt'])
+          && (!('firstOwnedAt' in request.resource.data) || (request.resource.data.firstOwnedAt is int && request.resource.data.firstOwnedAt >= 0))
+          && (resource == null || !('firstOwnedAt' in resource.data) || request.resource.data.firstOwnedAt == resource.data.firstOwnedAt)
           && request.resource.data.productId == pid
           && request.resource.data.status in [0, 1, 2]
           && request.resource.data.quantity is int

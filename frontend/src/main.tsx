@@ -21,6 +21,7 @@ import { Modal, Detail, date, pic } from "./panels";
 import "./panels.css";
 import { Discover, matches, fold, type Filters } from "./Filters";
 import "./catalog.css";
+import { Journey } from "./Journey";
 export type Product = {
   id: string;
   name: string;
@@ -150,6 +151,14 @@ function Admin({ run }: { run: (f: () => Promise<any>) => void }) {
 }
 function App() {
   const { products, releases, records, items } = useData();
+  const [travel, travelTo] = state(
+    ["#trial", "#journey"].includes(location.hash),
+  );
+  const leaveJourney = () => {
+    travelTo(false);
+    if (["#trial", "#journey"].includes(location.hash))
+      history.replaceState(null, "", location.pathname + location.search);
+  };
   const [user, U] = state<User | null>(null),
     [admin, A] = state(false),
     [page, G] = state(/^#(friends|invite=)/.test(location.hash) ? 4 : 0),
@@ -218,6 +227,7 @@ function App() {
         listen(
           "users/" + u.uid + "/collections",
           (v) =>
+            auth.currentUser === u &&
             useData.setState({
               records: Object.fromEntries(v.map((r) => [r.id, r])),
             }),
@@ -240,6 +250,7 @@ function App() {
   useEffect(() => {
     const change = () => {
       if (location.hash.startsWith("#invite=")) {
+        leaveJourney();
         G(4);
         circle.back();
         M("");
@@ -288,6 +299,7 @@ function App() {
     O(0);
   };
   const go = (p: number) => {
+    leaveJourney();
     if (p !== 4 && /^#(friends|invite=)/.test(location.hash))
       history.replaceState(null, "", location.pathname + location.search);
     circle.back();
@@ -395,36 +407,85 @@ function App() {
   }
   return (
     <>
-      <header>
+      <header className={travel ? "travelHeader" : ""}>
         <div className="bar">
+          {travel && (
+            <button
+              className="tripIcon"
+              aria-label="返回"
+              onClick={leaveJourney}
+            >
+              <svg
+                width="26"
+                height="26"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M20 12H4m8-8-8 8 8 8" />
+              </svg>
+            </button>
+          )}
           <button className="logo" onClick={() => go(0)}>
             <Brand />
           </button>
-          <nav aria-label="主要選單">
-            {[0, 1, 4, 2, 3].map((i) => (
+          {!travel && (
+            <>
+              <nav aria-label="主要選單">
+                {[0, 1, 4, 2, 3].map((i) => (
+                  <button
+                    key={i}
+                    aria-current={page === i ? "page" : undefined}
+                    className={page === i ? "active" : ""}
+                    onClick={() => go(i)}
+                  >
+                    <TabIcon index={i} />
+                    {pages[i]}
+                    {i === 4 && circle.count > 0 && (
+                      <b className="friend-dot">{circle.count}</b>
+                    )}
+                  </button>
+                ))}
+              </nav>
               <button
-                key={i}
-                aria-current={page === i ? "page" : undefined}
-                className={page === i ? "active" : ""}
-                onClick={() => go(i)}
+                className="tripIcon"
+                aria-label="我的旅程"
+                onClick={() => {
+                  travelTo(true);
+                  window.scrollTo(0, 0);
+                }}
               >
-                <TabIcon index={i} />
-                {pages[i]}
-                {i === 4 && circle.count > 0 && (
-                  <b className="friend-dot">{circle.count}</b>
-                )}
+                <img width="38" src="/trip/bag.webp" alt="" />
               </button>
-            ))}
-          </nav>
-          <button
-            className="pill"
-            onClick={() => M(user ? "profile" : "login")}
-          >
-            {user ? "我的帳號" : "登入"}
-          </button>
+              <button
+                className="pill"
+                onClick={() => M(user ? "profile" : "login")}
+              >
+                {user ? "我的帳號" : "登入"}
+              </button>
+            </>
+          )}
         </div>
       </header>
-      <main>
+      <Journey
+        key={user?.uid || "guest"}
+        active={travel}
+        uid={user?.uid}
+        products={products}
+        records={records}
+        launch={() => {
+          M("");
+          travelTo(true);
+        }}
+        collect={() => {
+          go(0);
+          if (!user) M("login");
+        }}
+      />
+      <main hidden={travel}>
         {page === 4 ? (
           user ? (
             <FriendPage
