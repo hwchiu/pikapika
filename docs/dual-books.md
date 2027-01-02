@@ -36,3 +36,12 @@ Spark 與 Functions 版使用同一份前端分冊資料。娃娃沿用既有型
 ### 私人離線圖檔驗收
 
 將 Pikadex_World_Pins.zip 內的 photos 目錄複製為 frontend/src/pin-photos，再建置。Vite 會優先使用與商品 ID 同名的照片，廣島另讀取 -2025 背卡版本。可設定 PIN_ARCHIVE_TEST=1 檢查切換後圖片可解碼。此目錄已被 Git 忽略，但圖片仍會進入本機建置產物。公開部署請使用乾淨的 checkout，先確認圖源使用權限。無本機照片的版本直接連回圖源，原站擋圖或斷線時會顯示待補。
+
+## 取消收藏與復原
+
+- 卡片與商品詳情共用同一個操作入口。單件且沒有私人紀錄時直接取消，多件選擇減少一件或整款。只有仍持有的實物會出現在封面、排名、足跡及數量統計。願望、到訪、代購進度和原有展示順位獨立保留。
+- users/{uid}/items/{itemId} 的 archivedAt 與 archiveOperationId 表示已封存。舊資料沒有這兩欄，視為持有中。復原沿用同一個實物 ID 和照片路徑。徽章只記錄商品件數。
+- users/{uid}/collectionEvents/{eventId} 記錄版本、時間、品項、異動前後數量及相關實物 ID。寫入與收藏狀態在同一筆交易完成。重送同一事件不會重複扣數。復原僅接受仍符合版本和期限的操作。好友只讀取授權後的狀態投影。
+- 新增娃娃的 pendingAt 在 8 秒後計入旅程，下次持有異動時固定為 firstOwnedAt。緩衝期內取消回到 previousStatus。舊資料若沒有取得時間則沿用 0 表示時間未知。徽章不參與旅程。
+- 匯出 JSON 增加 archivedItems 和 events。匯入維持既有範圍，不覆寫個人歷史。需配套發布 Firestore 規則，完整版也要更新 account 函式。舊前端無法辨識封存欄位，發布後請重新整理已開啟的分頁。
+- npm run test:full 包含取消、復原、旅程、雙圖鑑及好友圈的瀏覽器回歸測試。測試用模擬器與 demo-pikapika，禁止使用正式帳號或正式專案。

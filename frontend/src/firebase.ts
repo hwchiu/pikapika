@@ -81,7 +81,9 @@ async function sparkMutate(uid: string, d: Record<string, any>) {
     d.op !== "wish" &&
     d.status !== 1;
   const candidateItems = needsItemLookup
-    ? (await getDocs(query(itemsCol, where("productId", "==", pid)))).docs
+    ? (
+        await getDocs(query(itemsCol, where("productId", "==", pid)))
+      ).docs.filter((x) => !x.data().archivedAt)
     : [];
   return runTransaction(db, async (t) => {
     const cSnap = await t.get(colRef);
@@ -95,11 +97,14 @@ async function sparkMutate(uid: string, d: Record<string, any>) {
         if (prev.exists()) throw Error("Invalid input");
         quantity++;
         status = 1;
-      } else if (prev.data()?.productId !== pid) {
+      } else if (prev.data()?.productId !== pid || prev.data()?.archivedAt) {
         throw Error("Invalid input");
       }
       if (d.op === "remove") {
-        t.delete(itemRef);
+        t.update(itemRef, {
+          archivedAt: now,
+          archiveOperationId: crypto.randomUUID(),
+        });
         if (--quantity === 0) status = 0;
       } else {
         const fields: Record<string, string> = {};
@@ -133,7 +138,10 @@ async function sparkMutate(uid: string, d: Record<string, any>) {
             const data = onlySnap.data();
             if (!data || Object.keys(data).length !== 2)
               throw Error("請先從實物清單移除有紀錄的娃娃");
-            t.delete(onlySnap.ref);
+            t.update(onlySnap.ref, {
+              archivedAt: now,
+              archiveOperationId: crypto.randomUUID(),
+            });
             quantity = 0;
           }
           status = d.status;
@@ -150,8 +158,16 @@ async function sparkMutate(uid: string, d: Record<string, any>) {
     const prior = cur;
     const firstOwnedAt =
       prior.firstOwnedAt ??
-      (prior.status === 1 ? 0 : status === 1 ? now : undefined);
+      (prior.pendingAt != null
+        ? undefined
+        : prior.status === 1
+          ? 0
+          : status === 1
+            ? now
+            : undefined);
     const entry = {
+      ...prior,
+      revision: (prior.revision ?? 0) + (d.op === "wish" ? 0 : 1),
       productId: pid,
       status,
       quantity,
@@ -208,6 +224,7 @@ async function sparkAccount(d: Record<string, any>) {
     for (const sub of [
       "collections",
       "items",
+      "collectionEvents",
       "wishlist",
       "imports",
       "pinCollection",

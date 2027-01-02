@@ -77,9 +77,11 @@ const { chromium } = require("playwright-core"),
     assert.equal(await q.inputValue(), "東京灣 2024");
     await q.fill("");
     await l(".add").first().click();
-    await l(".add.owned").click();
-    await click("＋");
-    await p.getByText(/已收藏 2 枚/).waitFor();
+    await l(".add.owned").waitFor();
+    await l("article .open").first().click();
+    await l(".myUnits summary").click();
+    await click("＋ 新增一枚");
+    await p.getByText(/我的徽章 · 2 枚/).waitFor();
     await click("記錄親自到訪");
     await click("已到訪 · 取消紀錄").then(() =>
       p.getByText("記錄親自到訪").waitFor(),

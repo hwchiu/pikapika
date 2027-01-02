@@ -1,0 +1,189 @@
+.pinScroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.collectionBar.actions {
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 18px calc(12px + env(safe-area-inset-bottom));
+}
+.collectionBar.actions .wide {
+  max-width: 400px;
+  min-height: 48px;
+}
+.collectionBar .cta[aria-pressed="true"] {
+  background: #15344b;
+  color: white;
+}
+.collectionBar .want {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid #dae3e9;
+  background: white;
+  border-radius: 16px;
+  color: #29435a;
+}
+.collectionBar .want[aria-pressed="true"] {
+  background: #fff0f1;
+  color: #dd4763;
+  border-color: #ffd8de;
+}
+.myUnits,
+.pinDetail details {
+  background: #f3f7f9;
+  border-radius: 16px;
+  padding: 0 14px;
+  margin: 12px 0;
+}
+.myUnits summary,
+.pinDetail summary,
+.secondaryMark {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 12px 0;
+  font-weight: 700;
+  color: #23526a;
+}
+.secondaryMark {
+  background: none;
+}
+.undoBar {
+  position: fixed;
+  z-index: 1500;
+  bottom: calc(86px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(380px, 92vw);
+  padding: 6px 10px 6px 18px;
+  background: #142b40;
+  color: white;
+  box-shadow: 0 9px 32px #11243930;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 50px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.panel .undoBar {
+  position: absolute;
+  width: min(380px, 94%);
+  bottom: calc(82px + env(safe-area-inset-bottom));
+}
+.undoBar button {
+  color: #ffdc24;
+  font-weight: 800;
+  padding: 10px 14px;
+  background: none;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.choiceItem {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  background: #f3f6f8;
+  border-radius: 16px;
+  font-size: 15px;
+}
+.choiceItem img {
+  width: 58px;
+  height: 64px;
+  object-fit: contain;
+}
+.choiceItem small {
+  display: block;
+  color: #52677c;
+  margin-top: 4px;
+}
+.choiceBody h2 {
+  margin: 22px 0 6px;
+  font-size: 21px;
+}
+.choiceBody p {
+  line-height: 1.6;
+  color: #50627a;
+  margin: 0 0 16px;
+  font-size: 14px;
+}
+.choiceBody button,
+.unitList button {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 14px;
+  font-weight: 700;
+}
+.choiceBody .keep {
+  background: none;
+  color: #435971;
+}
+.choiceBody .removeAll {
+  color: #a43745;
+  background: #fff2f2;
+  margin-top: 10px;
+}
+.unitList {
+  max-height: 35dvh;
+  overflow: auto;
+}
+.unitList button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  background: white;
+  border-bottom: 1px solid #e5ecf0;
+  text-align: left;
+}
+.unitList span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.unitList strong {
+  color: #a43745;
+}
+.card .qtyMark {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: #18344b;
+  color: white;
+  font-size: 12px;
+  border-radius: 15px;
+  padding: 3px 8px;
+  pointer-events: none;
+  z-index: 2;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .undoBar {
+    animation: undoIn 0.16s ease-out;
+  }
+  @keyframes undoIn {
+    from {
+      opacity: 0;
+      translate: 0 8px;
+    }
+  }
+}
+dialog.panel.removeChoice {
+  height: auto;
+  max-height: 90dvh;
+}
+.card:has(.qtyMark) .badge {
+  display: none;
+}
+.collectionBar .want:focus-visible,
+.undoBar button:focus-visible {
+  outline: 3px solid #16a1cc;
+}
+.pinScroll .pc {
+  margin: 0 20px 12px;
+}
+.choiceBody .cta {
+  margin: 0;
+}

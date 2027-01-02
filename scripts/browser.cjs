@@ -98,7 +98,7 @@ async function smoke() {
       }
     };
     await page.locator(".open").first().click();
-    await dialog.getByText("管理收藏").waitFor();
+    await dialog.getByText("我的實物紀錄", { exact: false }).waitFor();
     assert.equal(await dialog.locator(".variants button").count(), 4);
     await dialog
       .locator(".variants button")
@@ -109,7 +109,7 @@ async function smoke() {
     await dialog.locator(".enlarge").click();
     await page.locator(".zoom .dismiss").click();
     await dialog.locator(".actions .cta").click();
-    await dialog.getByText("管理收藏").click();
+    await dialog.getByText("我的實物紀錄", { exact: false }).click();
     await dialog.locator(".entry").first().click();
     await page.locator("input[name=location]").fill("展示櫃");
     await page.locator(".editor .cta").click();
@@ -166,7 +166,7 @@ async function smoke() {
     await page.setViewportSize({ width: 320, height: 568 });
     await search.fill("4521329269917");
     await page.locator(".open").first().click();
-    await dialog.getByText("管理收藏").waitFor();
+    await dialog.getByText("我的實物紀錄", { exact: false }).waitFor();
     await dialog.evaluate((d) =>
       Promise.all(d.getAnimations().map((a) => a.finished)),
     );
@@ -179,10 +179,10 @@ async function smoke() {
             innerHeight + 1,
       ),
     );
-    await dialog.locator(".wish[aria-pressed=true]").waitFor();
+    await dialog.locator(".want[aria-pressed=true]").waitFor();
     await dialog.getByText("商品資料", { exact: false }).first().click();
     await dialog.locator("dl").waitFor();
-    await dialog.locator(".actions .cta").click();
+    await dialog.locator(".myUnits summary").click();
     await dialog.getByText(/展示櫃/).waitFor();
     console.log(
       "PASS variant switch, zoom, item edit, profile, import, logout & reset navigation",
