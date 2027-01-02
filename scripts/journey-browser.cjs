@@ -25,6 +25,12 @@ async function test() {
       "http://127.0.0.1:" + (process.env.JOURNEY_PORT || 5000) + "/#trial",
     );
     await el("#jSim").waitFor();
+    const expectIsland = async () => {
+      await el(".place").first().waitFor();
+      assert.equal(await el(".place").count(), 8);
+      assert.equal(await el(".station").count(), 0);
+    };
+    await expectIsland();
     await shot("journey");
     for (let width of [320, 375, 390, 430, 1200]) {
       await p.setViewportSize({ width, height: 844 });
@@ -113,6 +119,8 @@ async function test() {
     await click('[data-do="tab:2"]');
     assert.equal(await el(".jBox .unwon").count(), 0);
     await click("[data-do=real]");
+    await expectIsland();
+    await click(".place");
     assert.equal(await el(".visited").count(), 0);
     await click("[aria-label=返回]");
     await shot("home");
@@ -134,6 +142,8 @@ async function test() {
     await p.reload();
     await el("article .owned").nth(4).waitFor();
     await click("[aria-label=我的旅程]");
+    await expectIsland();
+    await click("[data-do=world]");
     await el(".visited").waitFor();
     assert.equal(await el("dialog[open]").count(), 0);
     assert.deepEqual(errors, []);

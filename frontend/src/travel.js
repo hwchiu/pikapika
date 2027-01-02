@@ -31,7 +31,7 @@ export function mountJourney(root, pop, data, rows, collect, guest, trial) {
     view = 0,
     images = {},
     renderId = 0,
-    zoom = 2.15;
+    zoom = 1;
   const log = () => sample || book,
     count = () => log().rows.length;
 
@@ -45,7 +45,7 @@ export function mountJourney(root, pop, data, rows, collect, guest, trial) {
           };
     current = Math.min(7, Math.floor(count() / 20));
     view = v;
-    zoom = 2.15;
+    zoom = 1;
     draw();
     window.scrollTo(0, 0);
   }
@@ -97,7 +97,7 @@ export function mountJourney(root, pop, data, rows, collect, guest, trial) {
           : btn("collect", guest ? "登入並開始收藏" : "前往圖鑑登錄", "jMain");
     let content;
     if (!view)
-      content = `<div class="jStage">${spot}<div class="mapWrap"><div class="jWorld" tabindex="0" aria-label="皮卡丘之森旅程地圖"></div><div class="jZoom">${btn("world", zoom === 1 ? "返回路線" : "全島")}${btn("zoom", zoom > 3 ? "縮小" : "放大")}</div></div><div class="jInfo"><progress max="20" value="${done}"></progress><p><b>${done} / 20</b>　${summary}</p>${bottom}</div></div>`;
+      content = `<div class="jStage">${spot}<div class="mapWrap"><div class="jWorld" tabindex="0" aria-label="皮卡丘之森旅程地圖"></div><div class="jZoom">${btn("world", zoom === 1 ? "查看路線" : "全島")}${btn("zoom", zoom > 3 ? "縮小" : "放大")}</div></div><div class="jInfo"><progress max="20" value="${done}"></progress><p><b>${done} / 20</b>　${summary}</p>${bottom}</div></div>`;
     if (view === 1)
       content = `<div class="jPaper">${spot}<div class="jGrid">${milestones.map((m) => btn("prize:" + m, art(m) + `<span>${pad(m)} · ${n >= m ? title(m) : "未取得"}</span>`, n < m ? "locked" : "")).join("")}</div></div>${done === 20 && current < 7 ? btn("area:" + (current + 1), "下一站　" + gyms[current + 1] + "　›", "jLink") : bottom}`;
     if (view === 2)
