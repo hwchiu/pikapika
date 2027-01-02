@@ -110,6 +110,13 @@ for (const mode of ["spark", "full"])
         notes: "gift",
         acquired: "",
       });
+      const overseas = "users/bob/pinCollection/tw-taipei-logo-20231208";
+      const state = (await getDoc(doc(b, pin))).data();
+      await setDoc(doc(b, overseas), state);
+      await assertFails(setDoc(doc(a, overseas), state));
+      await assertFails(
+        setDoc(doc(b, "users/bob/pinCollection/xx-unknown"), state),
+      );
       await assertFails(updateDoc(doc(b, pin), { quantity: 0 }));
       await assertFails(updateDoc(doc(b, pin), { notes: "a".repeat(501) }));
       await setDoc(doc(b, "users/bob/visits/jp-okinawa"), { visited: true });

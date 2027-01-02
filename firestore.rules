@@ -51,7 +51,7 @@ service cloud.firestore {
     // Both builds store private pin records separately from plush journey data.
     match /users/{uid}/pinCollection/{id} {
       allow read,delete: if owner(uid);
-      allow create,update: if owner(uid) && id.matches('^jp-[a-z0-9-]{1,80}$')
+      allow create,update: if owner(uid) && id.matches('^(jp|gb|us|tw|sg|th)-[a-z0-9-]{1,80}$')
         && validPin(request.resource.data);
     }
     function validPin(d) {

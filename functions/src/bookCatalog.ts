@@ -14,20 +14,45 @@ export function bookRows(root: string) {
     const key = "centerPins/" + id(p.id);
     check(
       !rows.has(key) &&
-        p.kind === "logo_pin" &&
+        ["logo_pin", "event_pin", "costume_set", "popup_pin"].includes(
+          p.kind,
+        ) &&
+        ["jp", "sg", "tw", "th", "gb", "us"].includes(
+          p.country.toLowerCase(),
+        ) &&
+        p.branchId.startsWith(p.country.toLowerCase() + "-") &&
         p.published === true &&
         p.id.startsWith(p.branchId + "-"),
     );
+    const source = new URL(p.sourceUrl);
     check(
-      new URL(p.sourceUrl).hostname === "www.pokemon.co.jp" &&
-        p.nameJa &&
-        p.branchZh,
+      source.protocol === "https:" &&
+        p.branchZh &&
+        p.nameZh &&
+        p.motif &&
+        Number.isInteger(p.year),
     );
-    if (p.imageUrl)
-      check(
-        p.imageUrl === "/pins/" + p.branchId + ".jpg" &&
-          existsSync(join(root, "frontend/public", p.imageUrl)),
-      );
+    check(
+      p.officialProduct
+        ? source.hostname === "www.pokemon.co.jp" &&
+            p.sourceUrl === p.officialProduct &&
+            p.nameJa
+        : source.hostname === "pokemonpin.com" && p.scopeAtLaunch === "unknown",
+    );
+    check(p.releaseDate === null || p.releaseDate.startsWith(p.year + "-"));
+    check(
+      p.photoUrls.length > 0 &&
+        p.photoUrls.every(
+          (u: string) =>
+            u.startsWith("https://pokemonpin.com/wp-content/uploads/") &&
+            new URL(u).hostname === "pokemonpin.com",
+        ),
+    );
+    check(
+      p.photoUrls.includes(p.imageUrl) ||
+        (p.imageUrl === "/pins/" + p.branchId + ".jpg" &&
+          existsSync(join(root, "frontend/public", p.imageUrl))),
+    );
     rows.set(key, p);
     const { branchId, branchZh, branchJa, country, prefectureZh } = p;
     rows.set("centers/" + id(branchId), {

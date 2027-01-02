@@ -3,6 +3,7 @@ import { Circle, type Model, type Person } from "./Circle";
 import pair from "./pair.svg";
 import "./hub.css";
 type Item = {
+  pin?: unknown;
   id: string;
   name: string;
   title: string;
@@ -712,7 +713,7 @@ export function Hub({
               </label>
               <h3>
                 我分享給 {person.name} 的內容 ·{" "}
-                {items[0]?.id.startsWith("jp-") ? "徽章" : "娃娃"}
+                {items[0]?.pin ? "徽章" : "娃娃"}
               </h3>
               {["願望清單", "圖鑑狀態"].map((t, i) => (
                 <label className="member" key={t}>
