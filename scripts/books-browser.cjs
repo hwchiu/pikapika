@@ -1,0 +1,99 @@
+const { chromium } = require("playwright-core"),
+  assert = require("node:assert/strict");
+(async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROME_PATH || "/usr/bin/chromium",
+    args: ["--no-sandbox"],
+  });
+  try {
+    const p = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      locale: "zh-TW",
+    });
+    p.setDefaultTimeout(6500);
+    const l = (x) => p.locator(x),
+      click = (x) => p.getByRole("button", { name: x, exact: true }).click(),
+      q = p.getByRole("searchbox"),
+      errors = [];
+    p.on("pageerror", (e) => errors.push(e.message));
+    p.on("console", (m) => {
+      if (m.type() === "error") console.error(m.text().slice(0, 130));
+    });
+    await p.goto("http://127.0.0.1:5000");
+    await l("article").first().waitFor();
+    for (let width of [320, 390, 768, 1280, 390]) {
+      await p.setViewportSize({ width, height: 844 });
+      assert.ok(
+        await p.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      if (width === 390)
+        assert.equal((await l(".search").boundingBox()).y, 168);
+    }
+    await q.fill("Pokétabi");
+    await click("地區");
+    await l(".choices").getByText("日本", { exact: true }).click();
+    await click("下一頁");
+    let prev = await l(".open").first().innerText();
+    await click("徽章");
+    assert.equal(await l("article").count(), 9);
+    await click("明文限定");
+    assert.equal(await l("article").count(), 5);
+    await click("全部");
+    await q.fill("東京灣");
+    assert.equal(await l("article").count(), 1);
+    await click("娃娃");
+    assert.equal(await q.inputValue(), "Pokétabi");
+    assert.equal(await l(".open").first().innerText(), prev);
+    await p.getByLabel("移除地區日本").click();
+    await q.fill("4521329269948");
+    await l(".add").click();
+    await p.getByText("建立帳號").click();
+    await l("input[type=email]").fill("tester" + Date.now() + "@example.org");
+    await l("input[type=password]").fill("local-test-1234");
+    await l("form .cta").click();
+    await l(".add.owned").waitFor();
+    await click("徽章");
+    assert.equal(await q.inputValue(), "東京灣");
+    await q.fill("");
+    await l(".add").first().click();
+    await l(".add.owned").click();
+    await click("＋");
+    await p.getByText(/已收藏 2 枚/).waitFor();
+    await click("記錄親自到訪");
+    await click("已到訪 · 取消紀錄").then(() =>
+      p.getByText("記錄親自到訪").waitFor(),
+    );
+    await click("關閉");
+    await p.reload();
+    await l(".add.owned").waitFor();
+    await click("我的收藏");
+    await p.getByText(/收藏 1 店.*1 款.*2 枚/).waitFor();
+    await click("地圖");
+    await click("橫濱");
+    await l(".bookMap article").getByText("橫濱").waitFor();
+    await click("娃娃");
+    await p.getByText(/已收藏 1 款.*共 1 隻/).waitFor();
+    await click("編輯代表作");
+    await l(".pickerBook button").first().click();
+    await l("#toast").waitFor({ state: "hidden" });
+    await click("完成");
+    await click("我的成就");
+    await l(".pickerBook button").first().click();
+    await l(".pickerBook").getByText("#1").waitFor();
+    await p.reload();
+    await click("我的收藏");
+    await click("我的成就");
+    await l(".pickerBook").getByText("#1").waitFor();
+    assert.deepEqual(errors, []);
+    console.log(
+      "PASS dual catalog: responsive header, independent filters, page and query, login, transaction, visits, map, cover and ranks",
+    );
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

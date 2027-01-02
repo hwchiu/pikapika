@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import type { Product } from "./main";
 import { pic } from "./panels";
 
-const labels = {
+const defaults = {
   country: "地區",
   year: "年份",
   size: "類型",
@@ -10,7 +10,7 @@ const labels = {
   brand: "品牌",
   source: "來源",
 };
-type Key = keyof typeof labels;
+type Key = keyof typeof defaults;
 export type Filters = Partial<Record<Key, string>>;
 const sections: Key[] = ["country", "year", "size", "tags", "brand"];
 // Prefer the curated example if it is present in this result set.
@@ -84,6 +84,9 @@ type Data = {
   sources: string[];
   references: string[][];
 };
+function filterLabels(data: Data) {
+  return data.products[0]?.pin ? { ...defaults, size: "分店" } : defaults;
+}
 function Options({
   field: k,
   data,
@@ -97,6 +100,7 @@ function Options({
   full: boolean;
   choose: (f: Filters) => void;
 }) {
+  const labels = filterLabels(data);
   const [term, search] = useState(""),
     [expanded, expand] = useState(false);
   const counts = new Map<string, number>(),
@@ -203,6 +207,7 @@ export function Discover({
   apply: (f: Filters) => void;
   reset: () => void;
 }) {
+  const labels = filterLabels(data);
   const [active, open] = useState<Key | null>(null),
     [draft, edit] = useState<Filters | null>(null);
   const origin = useRef(0),

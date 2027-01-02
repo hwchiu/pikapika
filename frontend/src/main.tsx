@@ -1,3 +1,14 @@
+import { doc, runTransaction } from "firebase/firestore";
+import { db } from "./firebase";
+import {
+  pins,
+  pinSales,
+  PinDetail,
+  changePin,
+  visitBranch,
+  Shelf,
+  type Pin,
+} from "./books";
 import { useCircle, FriendPage } from "./social";
 import { uploadCover } from "./firebase";
 import React, { useState as state, useEffect, useRef, useMemo } from "react";
@@ -21,8 +32,10 @@ import { Modal, Detail, date, pic } from "./panels";
 import "./panels.css";
 import { Discover, matches, fold, type Filters } from "./Filters";
 import "./catalog.css";
+import "./books.css";
 import { Journey } from "./Journey";
 export type Product = {
+  pin?: Pin;
   id: string;
   name: string;
   title: string;
@@ -150,7 +163,31 @@ function Admin({ run }: { run: (f: () => Promise<any>) => void }) {
   );
 }
 function App() {
-  const { products, releases, records, items } = useData();
+  const { products: plush, releases: news, records: dolls, items } = useData();
+  const [badges, switchBook] = state(() => {
+    try {
+      return localStorage.getItem("pikadex.book") === "pins";
+    } catch {
+      return false;
+    }
+  });
+  function selectBook(next: boolean) {
+    switchBook(next);
+    try {
+      localStorage.setItem("pikadex.book", next ? "pins" : "plush");
+    } catch {
+      /* browsing without persistence */
+    }
+  }
+  const [extra, update] = state<Record<string, Row[]>>({});
+  const [shelf, display] = state(true);
+  const products = badges ? pins : plush,
+    releases: Row[] = badges ? pinSales : news;
+  const visits = extra.visits || [],
+    show = extra.showcases?.find((x) => x.id === "plush") || {};
+  const records: Record<string, Row> = badges
+    ? Object.fromEntries((extra.pinCollection || []).map((x) => [x.id, x]))
+    : dolls;
   const [travel, travelTo] = state(
     ["#trial", "#journey"].includes(location.hash),
   );
@@ -172,6 +209,57 @@ function App() {
     [refs, R] = state<string[][]>([]),
     [error, Err] = state("");
   useEffect(() => N(""), [modal]);
+  const memories = useRef(
+    new Map<
+      string,
+      {
+        tab: number;
+        query: string;
+        filters: Filters;
+        offset: number;
+        shelf: boolean;
+      }
+    >(),
+  );
+  function remember() {
+    memories.current.set(page + ":" + badges, {
+      tab,
+      query,
+      filters,
+      offset,
+      shelf,
+    });
+  }
+  function restore(p: number, b: boolean) {
+    const old = memories.current.get(p + ":" + b);
+    T(old?.tab ?? (b && p === 1 ? 2 : 0));
+    Q(old?.query ?? "");
+    F(old?.filters ?? {});
+    O(old?.offset ?? 0);
+    display(old?.shelf ?? true);
+  }
+  const selector = (
+    <span
+      role="group"
+      aria-label="切換圖鑑"
+      className={"bookSwitch" + (badges ? " isPin" : "")}
+    >
+      {["娃娃", "徽章"].map((t, i) => (
+        <button
+          key={t}
+          aria-pressed={badges === !!i}
+          onClick={() => {
+            if (badges === !!i) return;
+            remember();
+            selectBook(!!i);
+            restore(page, !!i);
+          }}
+        >
+          {t}
+        </button>
+      ))}
+    </span>
+  );
   const returnTo = useRef("");
   const pending = useRef<null | (() => Promise<any>)>(null);
   const run = async (f: () => Promise<any>) => {
@@ -179,7 +267,7 @@ function App() {
     B(true);
     try {
       await f();
-      N(modal === "admin" || admin ? "已完成" : "");
+      N(modal === "admin" || admin || (badges && modal) ? "已完成" : "");
     } catch (e: any) {
       N(e.message);
     } finally {
@@ -216,6 +304,8 @@ function App() {
       off.forEach((f) => f());
       off = [];
       U(u);
+      update({});
+      if (!u) memories.current.clear();
       A(false);
       useData.setState({ records: {}, items: [] });
       if (!u) return;
@@ -224,6 +314,16 @@ function App() {
       });
       account({ op: "init" }).catch((e) => N(e.message));
       off = [
+        ...["pinCollection", "showcases", "visits"].map((name) =>
+          listen(
+            "users/" + u.uid + "/" + name,
+            (rows) => {
+              if (auth.currentUser === u)
+                update((old) => ({ ...old, [name]: rows }));
+            },
+            (e) => N(e.message),
+          ),
+        ),
         listen(
           "users/" + u.uid + "/collections",
           (v) =>
@@ -245,7 +345,7 @@ function App() {
       off.forEach((f) => f());
     };
   }, []);
-  const circle = useCircle(user?.uid);
+  const circle = useCircle(user?.uid, badges);
   const [inviteKey, K] = state(0);
   useEffect(() => {
     const change = () => {
@@ -260,7 +360,7 @@ function App() {
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
   }, []);
-  const other = !page && tab === 4;
+  const other = !badges && !page && tab === 4;
   useEffect(() => {
     if (other && !refs.length)
       fileJSON("catalog/references.json")
@@ -303,9 +403,9 @@ function App() {
     if (p !== 4 && /^#(friends|invite=)/.test(location.hash))
       history.replaceState(null, "", location.pathname + location.search);
     circle.back();
+    remember();
     G(p);
-    T(0);
-    reset();
+    restore(p, badges);
     window.scrollTo(0, 0);
   };
   const words = fold(query.trim()).split(/\s+/);
@@ -315,7 +415,16 @@ function App() {
     .filter(({ p, s }) => {
       const r = records[p.id],
         sale = sales.get(p.id);
-      if (!page && ![true, r?.status === 1, r?.status === 2, !r?.status][tab])
+      if (
+        !page &&
+        ![
+          true,
+          r?.status === 1,
+          r?.status === 2,
+          !r?.status,
+          badges && p.tags.includes("明文限定"),
+        ][tab]
+      )
         return false;
       if (
         page === 1 &&
@@ -346,7 +455,24 @@ function App() {
   const current = products.find((p) => p.id === modal),
     owned = (id: string) => records[id]?.status === 1;
   const act = (id: string, op: string, rest: Row = {}) =>
-    personal(() => account({ op, productId: id, ...rest }));
+    personal(async () => {
+      if (op === "display") {
+        const ref = doc(
+          db,
+          "users",
+          auth.currentUser!.uid,
+          "showcases",
+          "plush",
+        );
+        return runTransaction(db, async (tx) => {
+          const prev = (await tx.get(ref)).data();
+          tx.set(ref, { cover: [], rank: [], ...prev, ...rest });
+        });
+      }
+      if (op === "visit") return visitBranch(id, rest.visited);
+      if (badges) return changePin(id, op, rest);
+      return account({ op, productId: id, ...rest });
+    });
   const buttons = (p: Product) => (
     <>
       <button
@@ -392,9 +518,12 @@ function App() {
   const backup = () => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
-      new Blob([JSON.stringify({ pikadex: 3, state: records, items })], {
-        type: "application/json",
-      }),
+      new Blob(
+        [JSON.stringify({ pikadex: 3, state: dolls, items, books: extra })],
+        {
+          type: "application/json",
+        },
+      ),
     );
     a.download = "PIKADEX.json";
     a.click();
@@ -474,22 +603,26 @@ function App() {
         key={user?.uid || "guest"}
         active={travel}
         uid={user?.uid}
-        products={products}
-        records={records}
+        products={plush}
+        records={dolls}
         launch={() => {
           M("");
           travelTo(true);
         }}
         collect={() => {
           go(0);
+          selectBook(false);
+          restore(0, false);
           if (!user) M("login");
         }}
       />
       <main hidden={travel}>
+        {page === 4 && <div className="circleBook">分享分冊 {selector}</div>}
         {page === 4 ? (
           user ? (
             <FriendPage
-              key={user.uid + inviteKey}
+              key={user.uid + inviteKey + String(badges)}
+              personalRecords={records}
               social={circle}
               products={products}
               choose={M}
@@ -505,167 +638,215 @@ function App() {
           )
         ) : (
           <>
-            <section className="hero">
-              <img className="face" src={face} />
-              <h1>{page ? pages[page] : "皮卡丘圖鑑"}</h1>
-              <div id="stat">
-                {error ||
-                  (!products.length
-                    ? "載入圖鑑中…"
-                    : "共 " +
-                      products.length.toLocaleString() +
-                      " 筆　/　已收藏 " +
-                      Object.values(records).filter((r) => r.status === 1)
-                        .length +
-                      " 款")}
-              </div>
-              <label className="search">
-                <svg
-                  width="21"
-                  height="21"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <circle cx="10" cy="10" r="7" />
-                  <path d="m15 15 6 6" />
-                </svg>
-                <input
-                  type="search"
-                  aria-label="搜尋圖鑑"
-                  placeholder="搜尋名稱、地區、造型或條碼"
-                  value={query}
-                  onChange={(e) => {
-                    Q(e.target.value);
-                    O(0);
-                  }}
-                />
-              </label>
-            </section>
-            <div className="tools">
-              <div className="tabs">
-                {(page === 0
-                  ? ["全部", "已收藏", "未擁有", "待盤點", "補充型錄"]
-                  : page === 1
-                    ? ["近期公告", "待核實", "歷史紀錄"]
-                    : []
-                ).map((t, i) => (
-                  <button
-                    key={t}
-                    className={tab === i ? "active" : ""}
-                    onClick={() => {
-                      if (other || i === 4) reset();
-                      T(i);
-                      O(0);
-                    }}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {!locked && (
-              <Discover
-                key={page + "-" + tab}
-                data={{
-                  products,
-                  base,
-                  references,
-                  sources: refs.map((r) => r[0]),
-                }}
-                other={other}
-                filters={filters}
-                total={len}
-                apply={(f) => {
-                  F(f);
-                  O(0);
-                }}
-                reset={reset}
-              />
-            )}
-            <div id="grid">
-              {locked ? (
-                <div className="empty">
-                  <button className="cta" onClick={() => M("login")}>
-                    登入後查看個人收藏
+            {page === 3 && !locked && (
+              <>
+                <div className="circleBook">
+                  {selector}
+                  <button className="pill" onClick={() => display(!shelf)}>
+                    {shelf ? "全部收藏" : "返回收藏館"}
                   </button>
                 </div>
-              ) : other ? (
-                supplemental.slice(start, start + limit).map((r) => (
-                  <a
-                    className="ref"
-                    key={r[3]}
-                    href={r[2]}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {r[0]} · {r[1]} ↗
-                  </a>
-                ))
-              ) : (
-                rows.slice(start, start + limit).map((p) => (
-                  <article
-                    key={p.id}
-                    className={owned(p.id) ? "card collected" : "card"}
-                  >
-                    <button className="open" onClick={() => M(p.id)}>
-                      <img
-                        className="pic"
-                        loading="lazy"
-                        src={pic(p)}
-                        alt={p.name}
-                      />
-                      <span className="sub">
-                        {page === 1
-                          ? date(sales.get(p.id)?.date || p.date)
-                          : p.year}{" "}
-                        · {p.country} · {p.brand}
-                      </span>
-                      <span className="name">{p.name}</span>
-                      <span className="labels">
-                        {p.tags.slice(0, 2).map((t) => (
-                          <span key={t} className="tag">
-                            {t}
-                          </span>
-                        ))}
-                      </span>
-                    </button>
-                    {p.size === "吊飾" && <span className="badge">吊飾</span>}
-                    {buttons(p)}
-                  </article>
-                ))
-              )}
-              {!locked && !len && (
-                <div className="empty">目前沒有符合條件的資料</div>
-              )}
-            </div>
-            {!locked && last > 0 && (
-              <div className="pager">
-                {[-1, 0, 1].map((n) =>
-                  n ? (
-                    <button
-                      key={n}
-                      className="pill"
-                      disabled={
-                        start / limit + n < 0 || start / limit + n > last
-                      }
-                      onClick={() => {
-                        O(start / limit + n);
-                        document.querySelector("#discover")?.scrollIntoView();
-                      }}
-                    >
-                      {n < 0 ? "上一頁" : "下一頁"}
-                    </button>
-                  ) : (
-                    <span key={n}>
-                      {start / limit + 1} / {last + 1}
-                    </span>
-                  ),
+                {shelf && (
+                  <Shelf
+                    key={user!.uid + String(badges)}
+                    {...{
+                      products,
+                      records,
+                      visits,
+                      show,
+                      items,
+                      open: M,
+                      act,
+                      badges,
+                      buttons,
+                    }}
+                  />
                 )}
-              </div>
+              </>
             )}
+            {(page !== 3 || locked || !shelf) && (
+              <>
+                <section className="hero">
+                  <img className="face" src={face} />
+                  <h1 className="bookTitle">
+                    {page ? pages[page] : "我的圖鑑"}
+                    {(page !== 3 || locked) && selector}
+                  </h1>
+                  <div id="stat">
+                    {(!badges && error) ||
+                      (!products.length
+                        ? "載入圖鑑中…"
+                        : "共 " +
+                          products.length.toLocaleString() +
+                          " 筆　/　已收藏 " +
+                          Object.values(records).filter((r) => r.status === 1)
+                            .length +
+                          " 款")}
+                  </div>
+                  <label className="search">
+                    <svg
+                      width="21"
+                      height="21"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      fill="none"
+                      aria-hidden="true"
+                    >
+                      <circle cx="10" cy="10" r="7" />
+                      <path d="m15 15 6 6" />
+                    </svg>
+                    <input
+                      type="search"
+                      aria-label="搜尋圖鑑"
+                      placeholder={
+                        badges
+                          ? "搜尋分店、地區或年份"
+                          : "搜尋名稱、地區、造型或條碼"
+                      }
+                      value={query}
+                      onChange={(e) => {
+                        Q(e.target.value);
+                        O(0);
+                      }}
+                    />
+                  </label>
+                </section>
+                <div className="tools">
+                  <div className="tabs">
+                    {(page === 0
+                      ? [
+                          "全部",
+                          "已收藏",
+                          "未擁有",
+                          "待盤點",
+                          badges ? "明文限定" : "補充型錄",
+                        ]
+                      : page === 1
+                        ? ["近期公告", "待核實", "歷史紀錄"]
+                        : []
+                    ).map((t, i) => (
+                      <button
+                        key={t}
+                        className={tab === i ? "active" : ""}
+                        onClick={() => {
+                          if (other || i === 4) reset();
+                          T(i);
+                          O(0);
+                        }}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {!locked && (
+                  <Discover
+                    key={page + "-" + tab + String(badges)}
+                    data={{
+                      products,
+                      base,
+                      references,
+                      sources: refs.map((r) => r[0]),
+                    }}
+                    other={other}
+                    filters={filters}
+                    total={len}
+                    apply={(f) => {
+                      F(f);
+                      O(0);
+                    }}
+                    reset={reset}
+                  />
+                )}
+                <div id="grid">
+                  {locked ? (
+                    <div className="empty">
+                      <button className="cta" onClick={() => M("login")}>
+                        登入後查看個人收藏
+                      </button>
+                    </div>
+                  ) : other ? (
+                    supplemental.slice(start, start + limit).map((r) => (
+                      <a
+                        className="ref"
+                        key={r[3]}
+                        href={r[2]}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {r[0]} · {r[1]} ↗
+                      </a>
+                    ))
+                  ) : (
+                    rows.slice(start, start + limit).map((p) => (
+                      <article
+                        key={p.id}
+                        className={owned(p.id) ? "card collected" : "card"}
+                      >
+                        <button className="open" onClick={() => M(p.id)}>
+                          <img
+                            className="pic"
+                            loading="lazy"
+                            src={pic(p)}
+                            alt={p.name}
+                          />
+                          <span className="sub">
+                            {page === 1
+                              ? date(sales.get(p.id)?.date || p.date)
+                              : p.year}{" "}
+                            · {p.country} · {p.brand}
+                          </span>
+                          <span className="name">{p.name}</span>
+                          <span className="labels">
+                            {p.tags.slice(0, 2).map((t) => (
+                              <span key={t} className="tag">
+                                {t}
+                              </span>
+                            ))}
+                          </span>
+                        </button>
+                        {p.pin && <span className="badge">徽章</span>}
+                        {p.size === "吊飾" && (
+                          <span className="badge">吊飾</span>
+                        )}
+                        {buttons(p)}
+                      </article>
+                    ))
+                  )}
+                  {!locked && !len && (
+                    <div className="empty">目前沒有符合條件的資料</div>
+                  )}
+                </div>
+                {!locked && last > 0 && (
+                  <div className="pager">
+                    {[-1, 0, 1].map((n) =>
+                      n ? (
+                        <button
+                          key={n}
+                          className="pill"
+                          disabled={
+                            start / limit + n < 0 || start / limit + n > last
+                          }
+                          onClick={() => {
+                            O(start / limit + n);
+                            document
+                              .querySelector("#discover")
+                              ?.scrollIntoView();
+                          }}
+                        >
+                          {n < 0 ? "上一頁" : "下一頁"}
+                        </button>
+                      ) : (
+                        <span key={n}>
+                          {start / limit + 1} / {last + 1}
+                        </span>
+                      ),
+                    )}
+                  </div>
+                )}
+              </>
+            )}{" "}
           </>
         )}
         <footer>
@@ -701,8 +882,15 @@ function App() {
             <Profile
               user={user}
               records={records}
-              total={items.length}
-              ids={new Set(products.map((p) => p.id))}
+              total={
+                badges
+                  ? Object.values(records).reduce(
+                      (sum, row) => sum + row.quantity,
+                      0,
+                    )
+                  : items.length
+              }
+              ids={new Set(plush.map((p) => p.id))}
               jump={(i) => {
                 close();
                 go(i);
@@ -716,7 +904,24 @@ function App() {
             />
           )}
           {modal === "admin" && admin && <Admin run={run} />}
-          {current && (
+          {current?.pin && (
+            <>
+              <PinDetail
+                p={current}
+                r={records[current.id] || {}}
+                act={act}
+                visited={visits.some((x) => x.id === current.family)}
+                busy={busy}
+                message={message}
+              />
+              {circle.following.map((p) => (
+                <p className="pc" key={p.uid}>
+                  {p.name}　{circle.status(p, current.id)}
+                </p>
+              ))}
+            </>
+          )}
+          {current && !current.pin && (
             <Detail
               p={current}
               all={products}
@@ -727,6 +932,9 @@ function App() {
               choose={M}
               search={(t) => {
                 go(0);
+                F({});
+                O(0);
+                T(0);
                 Q(t);
                 close();
               }}

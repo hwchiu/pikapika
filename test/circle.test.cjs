@@ -98,6 +98,48 @@ for (const mode of ["spark", "full"])
       );
       await assertFails(updateDoc(doc(a, id), { accepted: true }));
       await updateDoc(doc(b, id), { accepted: true, mb: 1 });
+      const pc = "circleViews/bob/parts/pinCatalog",
+        pw = "circleViews/bob/parts/pinWishes";
+      const pin = "users/bob/pinCollection/jp-tokyo-dx-logo-20180314";
+      for (const path of [pc, pw])
+        await setDoc(doc(b, path), { values: { pin: 1 } });
+      await setDoc(doc(b, pin), {
+        status: 1,
+        quantity: 2,
+        like: true,
+        notes: "gift",
+        acquired: "",
+      });
+      await assertFails(updateDoc(doc(b, pin), { quantity: 0 }));
+      await assertFails(updateDoc(doc(b, pin), { notes: "a".repeat(501) }));
+      await setDoc(doc(b, "users/bob/visits/jp-okinawa"), { visited: true });
+      await setDoc(doc(b, "users/bob/showcases/plush"), {
+        cover: ["plush"],
+        rank: [],
+      });
+      assert.equal(
+        (await getDocs(collection(b, "users/bob/showcases"))).size,
+        1,
+      );
+      for (const path of [pw, pc]) await assertFails(getDoc(doc(a, path)));
+      await assertFails(updateDoc(doc(a, id), { pb: 3 }));
+      await assertFails(updateDoc(doc(b, id), { pb: 4 }));
+      await updateDoc(doc(b, id), { pb: 2 });
+      await getDoc(doc(a, pc));
+      await assertFails(getDoc(doc(a, pw)));
+      await getDoc(doc(a, wish));
+      await assertFails(getDoc(doc(a, cat)));
+      await updateDoc(doc(b, id), { pb: 3 });
+      await getDoc(doc(a, pw));
+      for (const path of [
+        pin,
+        "users/bob/visits/jp-okinawa",
+        "users/bob/showcases/plush",
+      ])
+        await assertFails(getDoc(doc(a, path)));
+      await assertFails(getDoc(doc(c, pc)));
+      await updateDoc(doc(b, id), { pb: 0 });
+      for (const path of [pw, pc]) await assertFails(getDoc(doc(a, path)));
       const move = (db, step) =>
         updateDoc(doc(db, id), {
           dealSide: "a",

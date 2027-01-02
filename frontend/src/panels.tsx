@@ -2,7 +2,8 @@ import React, { useRef, useEffect, useState as state } from "react";
 import { spark, account, viewPhoto, upload, pathURL } from "./firebase";
 
 import type { Product, Row } from "./main";
-export const pic = (p: Product) => (p.image ? pathURL(p.image) : "/book.svg");
+export const pic = (p: Product) =>
+  p.pin ? p.image : p.image ? pathURL(p.image) : "/book.svg";
 export const date = (s: string) =>
   s === "TBA" || !s
     ? "待確認"

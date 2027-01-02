@@ -1,0 +1,438 @@
+.bookTitle,
+.circleBook,
+.bookActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bookTitle {
+  white-space: nowrap;
+}
+.circleBook {
+  margin: 20px 0;
+  justify-content: space-between;
+  font-size: 20px;
+  font-weight: 800;
+}
+.circleBook .pill {
+  font-size: 14px;
+}
+.bookSwitch {
+  display: inline-flex;
+  position: relative;
+  isolation: isolate;
+  background: #005f81;
+  border-radius: 24px;
+  padding: 3px;
+  box-shadow: 0 0 0 1px #ffffff30;
+}
+.bookSwitch:before {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc(50% - 3px);
+  background: #ffdc19;
+  border-radius: 24px;
+  transition: transform 180ms ease;
+  z-index: -1;
+}
+.bookSwitch.isPin:before {
+  transform: translateX(100%);
+}
+.bookSwitch button {
+  position: relative;
+  color: white;
+  width: 54px;
+  height: 31px;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.bookSwitch button:before {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+.bookSwitch button[aria-pressed="true"] {
+  color: #10243a;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bookSwitch:before {
+    transition: none;
+  }
+}
+.bookActions {
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.bookActions h3 {
+  margin: 0 auto 0 0;
+}
+.bookActions select,
+.bookActions .pill {
+  background: white;
+  border: 1px solid #dde5ee;
+  border-radius: 24px;
+  padding: 9px 14px;
+  font-size: 14px;
+}
+.bookActions [aria-pressed="true"],
+.bookMap button[aria-pressed="true"] {
+  background: #132640;
+  color: white;
+}
+.pinDetail {
+  padding: 20px;
+}
+.pinDetail > img {
+  display: block;
+  width: 100%;
+  height: 200px;
+  object-fit: contain;
+}
+.pinDetail fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.pinDetail label,
+.pinDetail input,
+.pinDetail textarea {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+}
+.pinDetail input,
+.pinDetail textarea {
+  padding: 10px;
+  border-radius: 12px;
+  border: 0;
+  background: #f5f7f9;
+  font: inherit;
+}
+.pinDetail p,
+.shelf p {
+  line-height: 1.55;
+}
+.exhibit {
+  border-radius: 26px;
+  overflow: hidden;
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 5%;
+  background: linear-gradient(116deg, #ffeb80, #ffdc13 56%, #ffca08);
+  color: #10243a;
+  height: clamp(245px, 24vw, 295px);
+  isolation: isolate;
+}
+.exhibit:before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: radial-gradient(#fff6 1px, transparent 1.6px) 0 0/10px 10px;
+  mask-image: linear-gradient(110deg, transparent 20%, black);
+}
+.exhibit:not(.passport):after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 50%;
+  aspect-ratio: 1;
+  right: -3%;
+  border: 42px solid #fff4;
+  transform: rotate(-22deg);
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle,
+      transparent 13%,
+      #fff5 13.2% 18%,
+      transparent 18.2%
+    ),
+    linear-gradient(transparent 47%, #fff4 47% 53%, transparent 53%);
+}
+.exhibit small {
+  font: bold 12px Arial;
+  letter-spacing: 2px;
+}
+.exhibit h2 {
+  font-size: clamp(32px, 4vw, 52px);
+  margin: 9px 0 0;
+}
+.exhibit p {
+  margin: 6px 0 15px;
+}
+.exhibit > div:first-child button {
+  background: #10243a;
+  color: white;
+  padding: 10px 19px;
+  border-radius: 25px;
+}
+.stage {
+  width: 60%;
+  height: 100%;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  position: relative;
+}
+.stage:before {
+  content: "";
+  position: absolute;
+  bottom: -9%;
+  width: 100%;
+  height: 27%;
+  background: linear-gradient(white 53%, #ffedac 54%, #fff9df);
+  border-radius: 50% 50% 20% 20%;
+}
+.stage button {
+  position: relative;
+  width: 32%;
+  height: 68%;
+  bottom: 8%;
+  filter: drop-shadow(0 8px 4px #5d330835);
+}
+.stage button:nth-child(2),
+.stage button:only-child {
+  width: 40%;
+  margin: 0 -4%;
+  height: 85%;
+  z-index: 1;
+  bottom: 7%;
+}
+.stage img,
+.seal img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+.exhibit.passport {
+  color: white;
+  background: linear-gradient(110deg, #083f49, #147465);
+}
+.exhibit.passport > div:first-child button {
+  background: #ffdf31;
+  color: #10243a;
+}
+.seal {
+  height: 82%;
+  aspect-ratio: 1;
+  background: white;
+  box-shadow:
+    0 0 0 3px #ffda69,
+    0 0 0 9px #104f47,
+    0 0 0 10px #ffda69;
+  border-radius: 50%;
+  margin-right: 10%;
+  overflow: hidden;
+}
+.seal button {
+  width: 100%;
+  height: 100%;
+}
+.seal img {
+  object-position: center;
+}
+.shelf .tiles,
+.pickerBook,
+.albums,
+.bookMap {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.pickerBook {
+  grid-template-columns: repeat(auto-fill, minmax(85px, 1fr));
+  max-height: 345px;
+  overflow: auto;
+  margin: 12px 0;
+}
+.pickerBook button,
+.albums > div {
+  background: white;
+  border-radius: 18px;
+  padding: 12px;
+}
+.pickerBook img {
+  width: 100%;
+  height: 76px;
+  object-fit: contain;
+}
+.albums,
+.bookMap {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.albums h3 {
+  margin: 0;
+}
+.albums progress {
+  width: 100%;
+  accent-color: #ffcd00;
+  height: 10px;
+  margin: 14px 0;
+}
+.albums > div + div button {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  align-items: center;
+  padding: 10px;
+  border-radius: 14px;
+}
+.albums > div + div button[aria-pressed="true"] {
+  background: #fff7ce;
+}
+.albums > div + div small {
+  margin-left: auto;
+}
+.albums > div + div img {
+  width: 50px;
+  height: 54px;
+  object-fit: contain;
+}
+.shelf .open {
+  padding: 12px 10px 44px;
+}
+.shelf .name {
+  font-size: 14px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.shelf .pic {
+  display: block;
+  object-fit: contain;
+}
+.bookMap {
+  background: #d5f0f8;
+  padding: 16px;
+  border-radius: 20px;
+  align-items: center;
+}
+.bookMap > div {
+  background: url(/pins/japan.svg) center/contain no-repeat;
+  aspect-ratio: 400/350;
+  position: relative;
+}
+.bookMap > div button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: white;
+  white-space: nowrap;
+  padding: 7px 10px;
+  border-radius: 22px;
+  font-size: 13px;
+  box-shadow: 0 2px 6px #1232;
+}
+.bookMap > div button[aria-pressed="true"] {
+  background: #10243a;
+}
+@media (max-width: 940px) {
+  .albums {
+    grid-template-columns: 1fr;
+  }
+  .seal {
+    height: 65%;
+  }
+}
+@media (max-width: 740px) {
+  .bookSwitch button {
+    width: 46px;
+    height: 26px;
+    font-size: 13px;
+  }
+  .shelf .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .exhibit:not(.passport) {
+    height: 307px;
+    flex-direction: column;
+    text-align: center;
+    padding: 18px 0 0;
+  }
+  .stage {
+    width: 95%;
+    height: 55%;
+  }
+  .exhibit h2 {
+    font-size: 28px;
+    margin: 3px 0;
+  }
+  .exhibit small {
+    font-size: 10px;
+    letter-spacing: 1px;
+  }
+  .exhibit p {
+    font-size: 14px;
+    margin: 4px 0 9px;
+  }
+  .exhibit > div:first-child button {
+    font-size: 13px;
+    padding: 7px 14px;
+  }
+  .passport {
+    height: 190px;
+  }
+  .seal {
+    height: auto;
+    width: 38%;
+    margin: 0 2% 0 0;
+  }
+  .passport h2 {
+    font-size: clamp(19px, 5.8vw, 28px);
+  }
+  .passport small {
+    font-size: 8px;
+    letter-spacing: 0.4px;
+  }
+  .passport p,
+  .bookActions .pill,
+  .bookActions select {
+    font-size: 12px;
+  }
+  .bookActions {
+    gap: 6px;
+  }
+  .bookActions .pill,
+  .bookActions select {
+    padding: 9px;
+  }
+  .bookMap {
+    grid-template-columns: 1fr;
+    padding: 10px;
+  }
+  .bookMap > div button {
+    font-size: 11px;
+    padding: 5px 6px;
+  }
+  .bookMap .open {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 13px 40px 13px 6px;
+  }
+  .bookMap .pic {
+    width: 30%;
+    margin: 0;
+  }
+}
+@media (max-width: 374px) {
+  .hero .bookTitle {
+    font-size: 20px;
+    letter-spacing: 0;
+    gap: 6px;
+  }
+  .bookSwitch button {
+    width: 40px;
+    font-size: 12px;
+    height: 23px;
+  }
+  .bookTitle + #stat {
+    font-size: 11px;
+  }
+}

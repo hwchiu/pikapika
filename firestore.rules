@@ -48,6 +48,31 @@ service cloud.firestore {
         && validName(request.resource.data.name) && !existsAfter(pair(u,v)) && !existsAfter(pair(v,u));
     }
     function party(d){return mine(d.a)||mine(d.b);}
+    // Both builds store private pin records separately from plush journey data.
+    match /users/{uid}/pinCollection/{id} {
+      allow read,delete: if owner(uid);
+      allow create,update: if owner(uid) && id.matches('^jp-[a-z0-9-]{1,80}$')
+        && validPin(request.resource.data);
+    }
+    function validPin(d) {
+      return d.keys().hasOnly(['status','quantity','like','notes','acquired'])
+        && d.status is int && d.status in [0,1,2] && d.like is bool
+        && d.quantity is int && d.quantity>=0 && d.quantity<=999
+        && (d.status==1)==(d.quantity>0)
+        && d.notes is string && d.notes.size()<=500
+        && d.acquired is string && d.acquired.size()<=10;
+    }
+    match /users/{uid}/visits/{id} {
+      allow read,delete: if owner(uid);
+      allow create,update: if owner(uid) && request.resource.data=={'visited':true};
+    }
+    match /users/{uid}/showcases/{book} {
+      allow read,delete: if owner(uid);
+      allow create,update: if owner(uid)
+        && book=='plush' && request.resource.data.keys().hasOnly(['cover','rank'])
+        && request.resource.data.cover is list && request.resource.data.cover.size()<=3
+        && request.resource.data.rank is list && request.resource.data.rank.size()<=10;
+    }
     function mask(x){return x is int && x>=0 && x<=3;}
     function invite(k,d){
       return mine(d.a) && d.b is string && d.a!=d.b && k==d.a+'~'+d.b
@@ -77,9 +102,9 @@ service cloud.firestore {
     function editPair(old,d){
       let changed=d.diff(old).affectedKeys();
       return party(old) && clearPair(old.a,old.b) && d.accepted==true
-        && mask(d.ma) && mask(d.mb) && d.fa is bool && d.fb is bool
+        && mask(d.get('pa',0)) && mask(d.get('pb',0)) && mask(d.ma) && mask(d.mb) && d.fa is bool && d.fb is bool
         && (old.accepted
-          ? ((mine(old.a) && changed.hasOnly(['ma','fa'])) || (mine(old.b) && changed.hasOnly(['mb','fb'])) || deal(old,d))
+          ? ((mine(old.a) && changed.hasOnly(['ma','fa','pa'])) || (mine(old.b) && changed.hasOnly(['mb','fb','pb'])) || deal(old,d))
           : (mine(old.b) && changed.hasOnly(['accepted','mb','fb'])
              && request.time<old.sent+duration.value(7,'d')));
     }
@@ -91,14 +116,15 @@ service cloud.firestore {
     function hasScope(u,v,part){
       let direct=exists(pair(u,v));
       let edge=direct?get(pair(u,v)).data:get(pair(v,u)).data;
-      let scope=direct?edge.ma:edge.mb;
-      return edge.accepted && (scope==3 || (part=='catalog'?scope==2:scope==1));
+      let pins=part in ['pinCatalog','pinWishes'];
+      let scope=pins?(direct?edge.get('pa',0):edge.get('pb',0)):(direct?edge.ma:edge.mb);
+      return edge.accepted && (scope==3 || (part in ['catalog','pinCatalog']?scope==2:scope==1));
     }
     match /circleViews/{u}/parts/{part}{
-      allow get: if mine(u) || (request.auth!=null && part in ['catalog','wishes']
+      allow get: if mine(u) || (request.auth!=null && part in ['catalog','wishes','pinCatalog','pinWishes']
         && clearPair(u,request.auth.uid) && hasScope(u,request.auth.uid,part));
       allow delete: if mine(u);
-      allow create,update: if mine(u) && part in ['catalog','wishes']
+      allow create,update: if mine(u) && part in ['catalog','wishes','pinCatalog','pinWishes']
         && request.resource.data.keys().hasOnly(['values']) && request.resource.data.values is map;
     }
 }
