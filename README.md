@@ -61,6 +61,16 @@ Pikadex 是給皮卡丘絨毛娃娃收藏家的非官方繁體中文圖鑑。逛
 
 Traditional Chinese Pikachu plush catalog and private collection tracker. React, TypeScript, Vite, Zustand, Firebase Auth, Firestore, Storage, Hosting and second-generation Functions. This is an unofficial collector project.
 
+## Pikadex Design System v2.0
+
+設計新畫面、擴充地區或製作宣傳素材前，先查看[設計與驗收流程](.agents/skills/pikadex-journey/SKILL.md)。專案保留 `$pikadex-journey` 呼叫名稱。
+
+- [品牌與介面規格](.agents/skills/pikadex-journey/references/design.md)涵蓋搜尋、收藏、好友代購、全島地圖與刺繡海報。
+- [視覺母版索引](.agents/skills/pikadex-journey/references/sources.md)列出基準版本的原圖、元件與程式路徑。
+- [驗收表](.agents/skills/pikadex-journey/references/review.md)提供固定進度樣本、材質檢查、退修條件與實測方式。
+
+在支援的工具中可輸入 `$pikadex-journey 請檢查微風湖畔在 320 px 寬度時的地名、路徑和首尾站，列出證據及待修項目。`
+
 ## Local verification
 
 Use Node 22.12+, npm, Bash and JDK 21 or 25. Run from the repository root.

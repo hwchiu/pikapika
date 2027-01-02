@@ -1,0 +1,13 @@
+interface:
+  display_name: Pikadex Design System v2.0
+  short_description: 統一 Pikadex 品牌、收藏介面、好友圈、全島旅程、紀念品與宣傳海報的設計與驗收
+  default_prompt: 使用 $pikadex-journey 對照目前母版，按本次需求設計或驗收，列出通過、待修與待驗項目。
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true
