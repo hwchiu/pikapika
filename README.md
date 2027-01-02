@@ -30,10 +30,12 @@ Pikadex 是給皮卡丘絨毛娃娃收藏家的非官方繁體中文圖鑑。逛
 | 確認某款有沒有買過 | 在「圖鑑」搜尋後，切換「已收藏」「未擁有」或「待盤點」。已確認沒有的款式可在詳情點「標記未擁有」，還沒確認的留在「待盤點」。 |
 | 查開賣時間與購買方式 | 進入「發售情報」，切換「近期公告」「待核實」與「歷史紀錄」。有公告的商品可查看日期、通路、預購條件及原始連結。實際時間與供貨以官方公告為準。 |
 | 整理下次想買的款式 | 在「願望清單」查看已按愛心的商品，再點一次愛心就能移除。 |
-| 記錄同款的多隻娃娃 | 從「我的收藏」開啟商品，點「新增一隻」。在「管理收藏」中分別記錄位置、價格、保存狀態及備註。 |
+| 記錄同款的多隻娃娃 | 點商品圖，展開「我的實物紀錄」，點「新增一隻」。每隻可分別編輯位置、價格、保存狀態與備註。 |
+| 取消收藏 | 點卡片右上角 ✓ 或詳情頁的「已收藏」。單件且沒有額外紀錄可直接取消。有照片或備註時會先確認，多件時可選一件或整款。 |
+| 復原 | 在提示出現時點「復原」。提示消失後，已封存的娃娃仍可從商品詳情的「收藏歷史」逐隻恢復。徽章重新收藏會保留取得日期與故事。 |
 | 幫朋友代購 | 在「好友圈」查看「好友願望」、管理「我的好友」，或追蹤「代購進度」。 |
 
-**收藏款式、實物數量和旅程進度怎麼算？** 同款買了兩隻，算 1 款收藏、2 隻實物，旅程前進 1 步。日後移除這款的所有實物，已取得的旅程紀念品仍會保留，重新加入同款也不會重複計分。
+**收藏款式、實物數量和旅程進度怎麼算？** 同款買了兩隻，算 1 款收藏、2 隻實物，旅程前進 1 步。新款首次加入後有 8 秒緩衝，期間取消不會增加旅程進度。日後移除這款的所有實物，已取得的旅程紀念品仍會保留，重新加入同款也不會重複計分。
 
 ## 加好友與代購
 
@@ -142,7 +144,7 @@ CI tests pushes and pull requests without production secrets. The deployment wor
 | auditLogs/{id}, mergeHistory/{id} | Review decisions and candidate associations |
 | public/current, catalogVersions/{version} | Pointer to immutable search indexes in Storage |
 
-The first version embeds brand, series, tags and identifiers and groups variants with family IDs. One verified offer is stored per product. A missing collection document means unreviewed. Only server transactions update quantities. The browser reads only owner subcollections and public catalog files. Admin status comes from an Auth custom claim.
+The first version embeds brand, series, tags and identifiers and groups variants with family IDs. One verified offer is stored per product. A missing collection document means unreviewed. The full build uses authenticated callables for plush quantities. Spark and pin changes use owner-scoped Firestore transactions. The browser reads only owner subcollections and public catalog files. Admin status comes from an Auth custom claim.
 
 ## Weekly updates
 

@@ -127,6 +127,7 @@ export function Detail({
   sale,
   records,
   items,
+  archived,
   member,
   choose,
   search,
@@ -140,6 +141,7 @@ export function Detail({
   sale?: Row;
   records: Record<string, Row>;
   items: Row[];
+  archived: Row[];
   member: boolean;
   choose: (id: string) => void;
   search: (t: string) => void;
@@ -168,7 +170,7 @@ export function Detail({
     );
   };
   const add = () => {
-    act(p.id, "add", { itemId: crypto.randomUUID() });
+    act(p.id, "increase", {});
     manage();
   };
   const upcoming =
@@ -199,24 +201,6 @@ export function Detail({
             onClick={() => Z(true)}
           >
             <img src={pic(p)} alt={p.name} />
-          </button>
-          <button
-            className="wish"
-            aria-label="願望清單"
-            disabled={busy}
-            aria-pressed={!!rec?.like}
-            onClick={() => act(p.id, "wish", { like: !rec?.like })}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="23"
-              height="23"
-              stroke="currentColor"
-              strokeWidth="1.7"
-              fill={rec?.like ? "currentColor" : "none"}
-            >
-              <path d="M12 21C8 17 2 13 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 5-6 9-10 13Z" />
-            </svg>
           </button>
         </div>
         <div className="spec">
@@ -312,51 +296,57 @@ export function Detail({
               {notice}
             </details>
           )}
-          {member && (
+          {member && owned && (
             <details
               ref={list}
               open={open}
               onToggle={(e) => O(e.currentTarget.open)}
+              className="myUnits"
             >
               <summary>
-                我的實物紀錄<span>{items.length} 隻</span>
+                我的實物紀錄<span>{items.length} 隻 · 編輯</span>
               </summary>
               {items.map((v, i) => (
                 <button className="entry" key={v.id} onClick={() => E(v)}>
-                  #{i + 1}　{v.location || "未設定位置"}
+                  #{i + 1}　{v.location || v.acquired || "未設定位置"}
                   <span>{v.condition || "編輯"}</span>
                 </button>
               ))}
-              {!items.length && <p>加入收藏後，可記錄位置、價格和保存狀態。</p>}
+              <button className="entry" onClick={add} disabled={busy}>
+                ＋ 新增一隻
+              </button>
             </details>
           )}
+          {member && !owned && (
+            <button
+              className="secondaryMark"
+              disabled={busy}
+              onClick={() => act(p.id, "status", { status: missing ? 0 : 2 })}
+            >
+              {missing ? "改為待盤點" : "標記未擁有"}
+            </button>
+          )}
+          {!!archived.length && (
+            <details>
+              <summary>收藏歷史 · {archived.length}</summary>
+              {archived.map((i) => (
+                <button
+                  key={i.id}
+                  className="entry"
+                  disabled={busy}
+                  onClick={() => act(p.id, "restore", { item: i })}
+                >
+                  {i.location ||
+                    i.acquired ||
+                    new Date(i.archivedAt).toLocaleDateString("zh-TW")}
+                  <span>恢復收藏</span>
+                </button>
+              ))}
+            </details>
+          )}
+          {message && <p role="status">{message}</p>}
           {children}
         </div>
-      </div>
-      <div className="actions">
-        {(busy || message) && (
-          <div role="status">{busy ? "處理中…" : message}</div>
-        )}
-        {member && (
-          <button
-            className="link"
-            disabled={busy}
-            onClick={() =>
-              owned ? add() : act(p.id, "status", { status: missing ? 0 : 2 })
-            }
-          >
-            {owned ? "新增一隻" : missing ? "取消標記" : "標記未擁有"}
-          </button>
-        )}
-        <button
-          className="wide cta"
-          disabled={busy}
-          onClick={() =>
-            owned ? manage() : act(p.id, "status", { status: 1 })
-          }
-        >
-          {owned ? "管理收藏" : member ? "＋ 加入收藏" : "登入並收藏"}
-        </button>
       </div>
       {zoom && (
         <Modal kind="zoom" label="商品大圖" close={() => Z(false)}>
@@ -380,14 +370,14 @@ function Editor({
 }) {
   const [busy, B] = state(false),
     [error, N] = state("");
-  async function save(form?: FormData) {
+  async function save(form: FormData) {
     if (busy) return;
     B(true);
     try {
       const file = form?.get("image") as File | null;
       form?.delete("image");
       await account({
-        op: form ? "edit" : "remove",
+        op: "edit",
         productId: product.id,
         itemId: item.id,
         ...(form ? Object.fromEntries(form) : {}),
@@ -445,15 +435,6 @@ function Editor({
           )}
           {error && <p role="alert">{error}</p>}
           <button className="wide cta">{busy ? "處理中…" : "儲存"}</button>
-          <button
-            className="entry danger"
-            type="button"
-            onClick={() => {
-              if (confirm("確定移除這一隻實物與其紀錄？")) save();
-            }}
-          >
-            移除實物
-          </button>
         </fieldset>
       </form>
     </Modal>

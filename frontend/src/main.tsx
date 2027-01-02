@@ -1,4 +1,5 @@
-import { doc, runTransaction } from "firebase/firestore";
+import { useOwnership, CollectionBar } from "./Ownership";
+import { doc, runTransaction, collection, getDocs } from "firebase/firestore";
 import { db } from "./firebase";
 import {
   pins,
@@ -164,7 +165,13 @@ function Admin({ run }: { run: (f: () => Promise<any>) => void }) {
   );
 }
 function App() {
-  const { products: plush, releases: news, records: dolls, items } = useData();
+  const {
+    products: plush,
+    releases: news,
+    records: dolls,
+    items: allItems,
+  } = useData();
+  const items = allItems.filter((i) => !i.archivedAt);
   const [badges, switchBook] = state(() => {
     try {
       return localStorage.getItem("pikadex.book") === "pins";
@@ -336,7 +343,7 @@ function App() {
         ),
         listen(
           "users/" + u.uid + "/items",
-          (v) => useData.setState({ items: v }),
+          (v) => auth.currentUser === u && useData.setState({ items: v }),
           (e) => N(e.message),
         ),
       ];
@@ -455,8 +462,26 @@ function App() {
     start = Math.min(offset, last) * limit;
   const current = products.find((p) => p.id === modal),
     owned = (id: string) => records[id]?.status === 1;
-  const act = (id: string, op: string, rest: Row = {}) =>
-    personal(async () => {
+  const flow = useOwnership(
+    user?.uid || "",
+    records,
+    allItems,
+    busy,
+    personal,
+    (id) =>
+      circle.model.people.some((p) =>
+        Object.entries(p.orders || {}).some(
+          ([k, v]) => k.slice(2) === id && [1, 2, 3].includes(Number(v)),
+        ),
+      ),
+  );
+  const act = (id: string, op: string, rest: Row = {}) => {
+    if (["toggle", "increase", "restore"].includes(op)) {
+      const product = products.find((p) => p.id === id);
+      if (product) flow.toggle(product, op, rest.item);
+      return;
+    }
+    return personal(async () => {
       if (op === "display") {
         const ref = doc(
           db,
@@ -474,6 +499,7 @@ function App() {
       if (badges) return changePin(id, op, rest);
       return account({ op, productId: id, ...rest });
     });
+  };
   const buttons = (p: Product) => (
     <>
       <button
@@ -493,13 +519,15 @@ function App() {
           <path d="M12 21S2 14 2 8.5C2 3 9 1 12 6c3-5 10-3 10 2.5C22 14 12 21 12 21Z" />
         </svg>
       </button>
+      {records[p.id]?.quantity > 1 && (
+        <span className="qtyMark">×{records[p.id].quantity}</span>
+      )}
       <button
-        aria-label="收藏"
+        aria-label={owned(p.id) ? "取消收藏" : "加入收藏"}
+        disabled={busy}
         aria-pressed={owned(p.id)}
         className={"add " + (owned(p.id) ? "owned" : "")}
-        onClick={() =>
-          owned(p.id) ? M(p.id) : act(p.id, "status", { status: 1 })
-        }
+        onClick={() => act(p.id, "toggle")}
       >
         <svg
           width="20"
@@ -516,11 +544,31 @@ function App() {
       </button>
     </>
   );
-  const backup = () => {
+  const backup = async () => {
+    if (!user) return;
+    let events;
+    try {
+      events = (
+        await getDocs(collection(db, "users", user.uid, "collectionEvents"))
+      ).docs.map((s) => ({ id: s.id, ...s.data() }));
+    } catch {
+      N("無法匯出收藏歷史，請檢查連線");
+      return;
+    }
+    if (auth.currentUser !== user) return;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
       new Blob(
-        [JSON.stringify({ pikadex: 3, state: dolls, items, books: extra })],
+        [
+          JSON.stringify({
+            pikadex: 3,
+            state: dolls,
+            items,
+            archivedItems: allItems.filter((i) => i.archivedAt),
+            events,
+            books: extra,
+          }),
+        ],
         {
           type: "application/json",
         },
@@ -907,19 +955,21 @@ function App() {
           {modal === "admin" && admin && <Admin run={run} />}
           {current?.pin && (
             <>
-              <PinDetail
-                p={current}
-                r={records[current.id] || {}}
-                act={act}
-                visited={visits.some((x) => x.id === current.family)}
-                busy={busy}
-                message={message}
-              />
-              {circle.following.map((p) => (
-                <p className="pc" key={p.uid}>
-                  {p.name}　{circle.status(p, current.id)}
-                </p>
-              ))}
+              <div className="pinScroll">
+                <PinDetail
+                  p={current}
+                  r={records[current.id] || {}}
+                  act={act}
+                  visited={visits.some((x) => x.id === current.family)}
+                  busy={busy}
+                  message={message}
+                />
+                {circle.following.map((p) => (
+                  <p className="pc" key={p.uid}>
+                    {p.name}　{circle.status(p, current.id)}
+                  </p>
+                ))}
+              </div>
             </>
           )}
           {current && !current.pin && (
@@ -929,6 +979,9 @@ function App() {
               sale={sales.get(current.id)}
               records={records}
               items={items.filter((v) => v.productId === current.id)}
+              archived={allItems.filter(
+                (v) => v.productId === current.id && v.archivedAt,
+              )}
               member={!!user}
               choose={M}
               search={(t) => {
@@ -1029,10 +1082,22 @@ function App() {
               )}
             </Detail>
           )}
+          {current && (
+            <CollectionBar
+              p={current}
+              row={records[current.id] || {}}
+              member={!!user}
+              act={act}
+              busy={busy}
+            />
+          )}
+          {flow.bar}
           {!current && message && <p role="status">{message}</p>}
         </Modal>
       )}
-      {!modal && (busy || message) && (
+      {flow.modal}
+      {!modal && flow.bar}
+      {!modal && !flow.bar && (busy || message) && (
         <div id="toast" role="status">
           {busy ? "處理中…" : message}
         </div>

@@ -107,16 +107,19 @@ export async function changePin(id: string, op: string, d: Row) {
     };
     if (op === "wish") row.like = d.like;
     else if (op === "status") {
+      if (row.quantity) throw Error("收藏已更新");
       row.status = d.status;
       row.quantity = d.status === 1 ? Math.max(row.quantity, 1) : 0;
-    } else if (op === "quantity") {
-      row.quantity = Math.min(999, Math.max(0, row.quantity + d.delta));
-      row.status = row.quantity ? 1 : 0;
     } else if (op === "notes") {
       row.notes = d.notes;
       row.acquired = d.acquired;
     } else throw Error("未知操作");
-    tx.set(ref, row);
+    tx.set(
+      ref,
+      op === "wish"
+        ? row
+        : { ...row, revision: ((row as Row).revision || 0) + 1 },
+    );
   });
 }
 type Action = (id: string, op: string, d?: Row) => void;
@@ -168,48 +171,16 @@ export function PinDetail({
       {pin.nameJa && <p>{pin.nameJa}</p>}
       <fieldset disabled={busy}>
         <div className="bookActions">
-          {r.quantity > 0 ? (
-            <>
-              <button
-                className="pill"
-                onClick={() => act(p.id, "quantity", { delta: -1 })}
-              >
-                −
-              </button>
-              已收藏 {r.quantity} 枚
-              <button
-                className="pill"
-                disabled={r.quantity >= 999}
-                onClick={() => act(p.id, "quantity", { delta: 1 })}
-              >
-                ＋
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                className="cta"
-                onClick={() => act(p.id, "status", { status: 1 })}
-              >
-                加入收藏
-              </button>
-              <button
-                className="pill"
-                onClick={() =>
-                  act(p.id, "status", { status: r.status === 2 ? 0 : 2 })
-                }
-              >
-                {r.status === 2 ? "取消未擁有" : "未擁有"}
-              </button>
-            </>
+          {!r.quantity && (
+            <button
+              className="pill"
+              onClick={() =>
+                act(p.id, "status", { status: r.status === 2 ? 0 : 2 })
+              }
+            >
+              {r.status === 2 ? "改為待盤點" : "標記未擁有"}
+            </button>
           )}
-          <button
-            className="pill"
-            aria-pressed={!!r.like}
-            onClick={() => act(p.id, "wish", { like: !r.like })}
-          >
-            {r.like ? "♥ 已許願" : "♡ 許願"}
-          </button>
           <button
             className="pill"
             onClick={() => act(p.id, "visit", { visited: !visited })}
@@ -217,27 +188,47 @@ export function PinDetail({
             {visited ? "已到訪 · 取消紀錄" : "記錄親自到訪"}
           </button>
         </div>
-        {r.quantity > 0 && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              act(
-                p.id,
-                "notes",
-                Object.fromEntries(new FormData(e.currentTarget)),
-              );
-            }}
-          >
-            <label>
-              取得日期
-              <input type="date" name="acquired" defaultValue={r.acquired} />
-            </label>
-            <label>
-              私人故事
-              <textarea name="notes" maxLength={500} defaultValue={r.notes} />
-            </label>
-            <button className="pill">儲存紀錄</button>
-          </form>
+        {r.quantity > 0 ? (
+          <details className="myUnits">
+            <summary>我的徽章 · {r.quantity} 枚</summary>
+            <button
+              className="pill"
+              disabled={r.quantity >= 999}
+              onClick={() => act(p.id, "increase")}
+            >
+              ＋ 新增一枚
+            </button>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                act(
+                  p.id,
+                  "notes",
+                  Object.fromEntries(new FormData(e.currentTarget)),
+                );
+              }}
+            >
+              <label>
+                取得日期
+                <input type="date" name="acquired" defaultValue={r.acquired} />
+              </label>
+              <label>
+                私人故事
+                <textarea name="notes" maxLength={500} defaultValue={r.notes} />
+              </label>
+              <button className="pill">儲存紀錄</button>
+            </form>
+          </details>
+        ) : (
+          (r.notes || r.acquired || r.lastRemovedAt) && (
+            <details>
+              <summary>收藏歷史</summary>
+              <p>
+                {r.acquired} {r.notes}
+              </p>
+              <p>重新收藏會保留原有紀錄。</p>
+            </details>
+          )
         )}
       </fieldset>
       <p role="status">{message}</p>

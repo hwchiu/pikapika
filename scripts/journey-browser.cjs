@@ -136,7 +136,13 @@ async function test() {
         .nth(i - 1)
         .waitFor({ state: "attached" });
     }
-    await el("#jPop[open]").waitFor();
+    await el("article .owned").nth(4).click();
+    await el(".undoBar button").waitFor();
+    await p.waitForTimeout(8500);
+    assert.equal(await el("#jPop[open]").count(), 0);
+    assert.equal(await el("article .owned").count(), 4);
+    await click("article .add:not(.owned)");
+    await el("#jPop[open]").waitFor({ timeout: 18000 });
     assert.match(await el("#jPop").innerText(), /草原日出/);
     await click("[data-do=close]");
     await p.reload();

@@ -16,13 +16,16 @@ service cloud.firestore {
       match /collections/{pid} {
         allow read, delete: if owner(uid);
         allow create, update: if owner(uid)
-          && request.resource.data.keys().hasOnly(['productId', 'status', 'quantity', 'like', 'updatedAt', 'firstOwnedAt'])
+          && request.resource.data.keys().hasOnly(['productId', 'status', 'quantity', 'like', 'updatedAt', 'firstOwnedAt','pendingAt','revision','lastOwnedAt','previousStatus','lastRemovedAt'])
           && (!('firstOwnedAt' in request.resource.data) || (request.resource.data.firstOwnedAt is int && request.resource.data.firstOwnedAt >= 0))
           && (resource == null || !('firstOwnedAt' in resource.data) || request.resource.data.firstOwnedAt == resource.data.firstOwnedAt)
           && request.resource.data.productId == pid
           && request.resource.data.status in [0, 1, 2]
           && request.resource.data.quantity is int
           && request.resource.data.quantity >= 0
+          && validVersion(request.resource.data)
+          && (request.resource.data.status==1)==(request.resource.data.quantity>0)
+          && (!('pendingAt' in request.resource.data) || request.resource.data.pendingAt is int)
           && request.resource.data.like is bool;
       }
 
@@ -31,9 +34,12 @@ service cloud.firestore {
         allow create, update: if owner(uid)
           && request.resource.data.keys().hasOnly([
             'productId', 'updatedAt', 'location', 'notes', 'condition',
-            'acquired', 'price', 'currency', 'tagCondition', 'variantId', 'photo'
+            'acquired', 'price', 'currency', 'tagCondition', 'variantId', 'photo','archivedAt','archiveOperationId'
           ])
           && request.resource.data.productId is string
+          && (resource==null || request.resource.data.productId==resource.data.productId)
+          && (('archivedAt' in request.resource.data)==('archiveOperationId' in request.resource.data))
+          && (!('archivedAt' in request.resource.data) || (request.resource.data.archivedAt is int && request.resource.data.archiveOperationId is string))
           && validOptStr(request.resource.data, 'location')
           && validOptStr(request.resource.data, 'notes')
           && validOptStr(request.resource.data, 'condition')
@@ -106,9 +112,32 @@ service cloud.firestore {
       allow create,update: if owner(uid) && id.matches('^(jp|gb|us|tw|sg|th)-[a-z0-9-]{1,80}$')
         && validPin(request.resource.data);
     }
+    match /users/{uid}/collectionEvents/{eid} {
+      allow read,delete: if owner(uid);
+      allow create: if owner(uid) && validEvent(uid,request.resource.data);
+    }
+    function validEvent(uid,d) {
+      let book = d.pin ? 'pinCollection' : 'collections';
+      let row = getAfter(/databases/$(database)/documents/users/$(uid)/$(book)/$(d.productId)).data;
+      return d.keys().hasOnly(['productId','pin','action','before','after','nextStatus','itemIds','previousStatus','lastOwnedAt','createdAt','undoUntil','revision','undoOf'])
+        && d.productId is string && d.pin is bool && d.action in ['collect','increase','remove','restore','undo']
+        && d.before is int && d.before>=0 && d.after is int && d.itemIds is list && d.createdAt is int
+        && d.nextStatus==row.status && d.previousStatus in [0,1,2] && d.revision is int && d.revision>0
+        && d.undoOf is string && d.lastOwnedAt is int
+        && (d.action=='remove' ? d.before>d.after : d.before<d.after)
+        && (d.pin ? d.itemIds.size()==0 : (d.itemIds.size()==d.before-d.after || d.itemIds.size()==d.after-d.before))
+        && d.undoUntil==d.createdAt+8000 && d.revision==row.revision && d.after==row.quantity
+        && (d.pin || true);
+    }
+    function validVersion(d){
+      return (!('revision' in d) || (d.revision is int && d.revision>=0))
+       && (!('previousStatus' in d) || d.previousStatus in [0,1,2])
+       && (!('lastOwnedAt' in d) || d.lastOwnedAt is int)
+       && (!('lastRemovedAt' in d) || d.lastRemovedAt is int);
+    }
     function validPin(d) {
-      return d.keys().hasOnly(['status','quantity','like','notes','acquired'])
-        && d.status is int && d.status in [0,1,2] && d.like is bool
+      return d.keys().hasOnly(['status','quantity','like','notes','acquired','revision','lastOwnedAt','previousStatus','lastRemovedAt'])
+        && validVersion(d) && d.status is int && d.status in [0,1,2] && d.like is bool
         && d.quantity is int && d.quantity>=0 && d.quantity<=999
         && (d.status==1)==(d.quantity>0)
         && d.notes is string && d.notes.size()<=500
