@@ -436,3 +436,130 @@
     font-size: 11px;
   }
 }
+
+/* Keep each doll's entire tap target separate, including the taller centre doll. */
+.stage button:nth-child(2),
+.stage button:only-child {
+  margin: 0;
+}
+.stage button {
+  width: 30%;
+  border-radius: 22px;
+}
+.stage button[aria-pressed="true"] {
+  background: linear-gradient(#fff5, #fff9);
+  box-shadow:
+    inset 0 0 0 3px white,
+    0 0 0 2px #16344a;
+}
+.stage button:focus-visible,
+.coverPicker button:focus-visible {
+  outline: 3px solid #096889;
+  outline-offset: 3px;
+}
+.stageMark {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translate(-50%, 30%);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  background: white;
+  color: #18374c;
+  box-shadow: 0 2px 6px #193d5524;
+}
+.stage [aria-pressed="true"] .stageMark {
+  background: #153047;
+  color: #ffdc19;
+}
+.coverPicker {
+  background: #f2f6f8;
+  padding: 14px 16px;
+  border-radius: 22px;
+  margin-top: 12px;
+}
+.coverHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.coverHeading strong {
+  font-size: 17px;
+}
+.coverHeading button {
+  background: none;
+  color: #155a75;
+  font-size: 14px;
+  font-weight: 700;
+  min-height: 44px;
+}
+.coverPicker p {
+  font-size: 14px;
+  margin: 0 0 8px;
+  color: #41586b;
+}
+.coverPicker input {
+  font-size: 16px;
+  border: 1px solid #cddae1;
+  border-radius: 14px;
+  width: 100%;
+  padding: 12px;
+}
+.coverPicker .pickerBook {
+  grid-template-columns: repeat(auto-fill, minmax(106px, 1fr));
+  gap: 9px;
+  padding: 5px;
+  margin: 6px -5px 0;
+  max-height: min(38dvh, 360px);
+  overscroll-behavior: contain;
+}
+.coverPicker .pickerBook button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  color: #152c41;
+  border: 2px solid transparent;
+  padding: 8px;
+  min-width: 0;
+}
+.coverPicker .pickerBook button[aria-pressed="true"] {
+  border-color: #e8b500;
+  background: #fff9de;
+  opacity: 1;
+}
+.coverPicker .pickerBook span {
+  font-size: 13px;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.coverPicker .pickerBook small {
+  margin-top: auto;
+  color: #14637a;
+  font-weight: 700;
+}
+@media (max-width: 440px) {
+  .coverPicker {
+    padding: 8px 12px 12px;
+  }
+  .coverPicker .pickerBook {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .coverPicker .pickerBook img {
+    height: 58px;
+  }
+  .coverPicker .pickerBook button {
+    padding: 5px;
+  }
+  .coverPicker .pickerBook small {
+    font-size: 11px;
+  }
+}
